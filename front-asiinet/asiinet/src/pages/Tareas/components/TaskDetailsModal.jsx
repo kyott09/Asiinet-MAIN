@@ -1,10 +1,21 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getTaskServiceDetailEntries } from "../../../../../../shared/taskServiceDetails.js";
+import { generateReceiptPdf } from "../../../utils/generateReceiptPdf.js";
 import "./TaskDetailsModal.css";
 
-function TaskDetailsModal({ task, onClose }) {
+function TaskDetailsModal({ task, isClient, onClose }) {
   const dialogRef = useRef(null);
+  const [receiptError, setReceiptError] = useState("");
   const serviceDetails = getTaskServiceDetailEntries(task.service, task.serviceDetails);
+
+  async function handleReceiptDownload() {
+    setReceiptError("");
+    try {
+      await generateReceiptPdf(task);
+    } catch {
+      setReceiptError("No se pudo generar el PDF. Intentá nuevamente.");
+    }
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -55,6 +66,7 @@ function TaskDetailsModal({ task, onClose }) {
         </header>
 
         <div className="task-details-modal__body">
+          {receiptError && <p className="task-details-modal__receipt-error" role="alert">{receiptError}</p>}
           <section className="task-details-modal__section" aria-labelledby="task-service-details-title">
             <h3 id="task-service-details-title">Desglose específico del servicio</h3>
             {serviceDetails.length > 0 ? (
@@ -75,6 +87,16 @@ function TaskDetailsModal({ task, onClose }) {
         </div>
 
         <footer className="task-details-modal__footer">
+          {isClient && (
+            <button
+              className="task-details-modal__download-button"
+              type="button"
+              onClick={handleReceiptDownload}
+            >
+              <i className="fa-solid fa-file-arrow-down" aria-hidden="true"></i>
+              Descargar comprobante
+            </button>
+          )}
           <button className="task-details-modal__close-button" type="button" onClick={onClose}>
             Cerrar
           </button>

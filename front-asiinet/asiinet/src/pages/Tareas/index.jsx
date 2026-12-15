@@ -632,7 +632,11 @@ function Tareas() {
       )}
 
       {selectedTask && (
-        <TaskDetailsModal task={selectedTask} onClose={closeTaskDetails} />
+        <TaskDetailsModal
+          task={selectedTask}
+          isClient={isClient}
+          onClose={closeTaskDetails}
+        />
       )}
       <DeleteConfirm taskToDelete={taskToDelete} deleteDialogRef={deleteDialogRef} error={error} deletingId={deletingId} cancelDelete={cancelDelete} handleDelete={handleDelete} />
         </div>
