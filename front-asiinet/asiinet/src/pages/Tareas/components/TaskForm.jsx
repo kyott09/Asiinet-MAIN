@@ -1,11 +1,28 @@
 import ServiceDetailsFields from "./ServiceDetailsFields";
+import TaskFieldError from "./TaskFieldError";
 import {
   NO_TASK_VISIT_LABEL,
   TASK_VISIT_TIME_SLOTS,
 } from "../../../../../../shared/taskVisitSlots.js";
 
-function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails, canEditVisit, onClearVisit, serviceDetailsErrors, onServiceDetailsChange, tasks, today, clients, employees, loading, handleChange, getTaskStatusLabel, saving, handleSubmit, handleCancel }) {
+function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails, canEditVisit, onClearVisit, fieldErrors, serviceDetailsErrors, onServiceDetailsChange, tasks, today, clients, employees, loading, handleChange, getTaskStatusLabel, saving, handleSubmit, handleCancel }) {
   const employeeRequired = editingId === null || form.status !== "Vista";
+  const employeeAssignmentError = fieldErrors.employeeId || (
+    editingId !== null && employeeRequired && !form.employeeId
+      ? "Seleccioná un operador para este estado."
+      : ""
+  );
+  const errorProps = (name, hintId) => {
+    const describedBy = [
+      hintId,
+      fieldErrors[name] ? `task-${name}-error` : null,
+    ].filter(Boolean).join(" ");
+
+    return {
+      "aria-describedby": describedBy || undefined,
+      "aria-invalid": Boolean(fieldErrors[name]),
+    };
+  };
 
   return (
         <section className="tasks-panel" aria-labelledby="task-form-title">
@@ -15,7 +32,7 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
               : (isClient ? "Nueva solicitud" : "Nueva tarea")}
           </h2>
 
-          <form className="tasks-form" onSubmit={handleSubmit}>
+          <form className="tasks-form" onSubmit={handleSubmit} noValidate>
             {!isEmployee && !isClient && (
               <div className="tasks-form-row tasks-form-row-meta">
                 <label>
@@ -47,6 +64,7 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                     onChange={handleChange}
                     required
                     disabled={loading || clients.length === 0}
+                    {...errorProps("clientId")}
                   >
                     <option value="">
                       {clients.length ? "Selecciona un cliente" : "No hay clientes con rol cliente"}
@@ -57,6 +75,7 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       </option>
                     ))}
                   </select>
+                  <TaskFieldError id="task-clientId-error" message={fieldErrors.clientId} />
                 </label>
 
                 <label>
@@ -66,10 +85,8 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                     value={form.employeeId ?? ""}
                     onChange={handleChange}
                     required={employeeRequired}
-                    aria-describedby={editingId !== null && employeeRequired && !form.employeeId
-                      ? "employee-assignment-error"
-                      : undefined}
-                    aria-invalid={editingId !== null && employeeRequired && !form.employeeId}
+                    aria-describedby={employeeAssignmentError ? "task-employeeId-error" : undefined}
+                    aria-invalid={Boolean(employeeAssignmentError)}
                     disabled={loading || (employeeRequired && employees.length === 0)}
                   >
                     <option value="" disabled={Boolean(form.employeeId)}>
@@ -83,11 +100,10 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       </option>
                     ))}
                   </select>
-                  {editingId !== null && employeeRequired && !form.employeeId && (
-                    <span id="employee-assignment-error" className="tasks-field-error" role="status">
-                      Seleccioná un operador para este estado.
-                    </span>
-                  )}
+                  <TaskFieldError
+                    id="task-employeeId-error"
+                    message={employeeAssignmentError}
+                  />
                 </label>
               </div>
             )}
@@ -130,8 +146,9 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       ? tasks.find((task) => task.id === editingId)?.createdAt ?? today()
                       : today()}
                     onChange={handleChange}
-                    aria-describedby={!form.dueDate ? "due-date-hint" : undefined}
+                    {...errorProps("dueDate", !form.dueDate ? "due-date-hint" : undefined)}
                   />
+                  <TaskFieldError id="task-dueDate-error" message={fieldErrors.dueDate} />
                   {!form.dueDate && (
                     <span id="due-date-hint" className="tasks-field-hint">
                       Sin fecha
@@ -147,6 +164,7 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       value={form.service}
                       onChange={handleChange}
                       required
+                      {...errorProps("service")}
                     >
                       <option value="">Selecciona un servicio</option>
                       <option value="Instalación">Instalación</option>
@@ -154,6 +172,7 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       <option value="Servicio técnico">Servicio técnico</option>
                       <option value="Desconexión">Desconexión</option>
                     </select>
+                    <TaskFieldError id="task-service-error" message={fieldErrors.service} />
                   </label>
                 )}
 
@@ -195,7 +214,9 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       placeholder="Describe el trabajo solicitado"
                       rows={4}
                       required
+                      {...errorProps("description")}
                     />
+                    <TaskFieldError id="task-description-error" message={fieldErrors.description} />
                   </label>
                 </>
               ) : (
@@ -208,6 +229,7 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                         value={form.service}
                         onChange={handleChange}
                         required
+                        {...errorProps("service")}
                       >
                         <option value="">Selecciona un servicio</option>
                         <option value="Instalación">Instalación</option>
@@ -215,6 +237,7 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                         <option value="Servicio técnico">Servicio técnico</option>
                         <option value="Desconexión">Desconexión</option>
                       </select>
+                      <TaskFieldError id="task-service-error" message={fieldErrors.service} />
                     </label>
                   </div>
 
@@ -227,7 +250,9 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       placeholder="Describe el trabajo solicitado"
                       rows={4}
                       required
+                      {...errorProps("description")}
                     />
+                    <TaskFieldError id="task-description-error" message={fieldErrors.description} />
                   </label>
                 </>
               )
@@ -241,7 +266,9 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                   placeholder="Describe el trabajo solicitado"
                   rows={4}
                   required
+                  {...errorProps("description")}
                 />
+                <TaskFieldError id="task-description-error" message={fieldErrors.description} />
               </label>
             )}
 
@@ -265,8 +292,11 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       type="date"
                       name="visitDate"
                       value={form.visitDate}
+                      min={today()}
                       onChange={handleChange}
+                      {...errorProps("visitDate")}
                     />
+                    <TaskFieldError id="task-visitDate-error" message={fieldErrors.visitDate} />
                   </label>
                   <label>
                     Franja horaria
@@ -274,12 +304,14 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                       name="visitTimeSlot"
                       value={form.visitTimeSlot}
                       onChange={handleChange}
+                      {...errorProps("visitTimeSlot")}
                     >
                       <option value="">{NO_TASK_VISIT_LABEL}</option>
                       {TASK_VISIT_TIME_SLOTS.map((slot) => (
                         <option key={slot.value} value={slot.value}>{slot.label}</option>
                       ))}
                     </select>
+                    <TaskFieldError id="task-visitTimeSlot-error" message={fieldErrors.visitTimeSlot} />
                   </label>
                 </div>
                 {canEditVisit && (form.visitDate || form.visitTimeSlot) && (

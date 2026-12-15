@@ -187,14 +187,24 @@
 }
 
 .tasks-detail-field [aria-invalid="true"],
-.tasks-equipment-row [aria-invalid="true"] {
+.tasks-equipment-row [aria-invalid="true"],
+.tasks-form [aria-invalid="true"] {
   border-color: var(--orange-dark);
+  box-shadow: 0 0 0 1px var(--orange-dark);
 }
 
 .tasks-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   color: var(--orange-dark);
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+.tasks-field-error svg {
+  flex: 0 0 auto;
+  margin-top: 0.12em;
 }
 
 .tasks-field-hint {

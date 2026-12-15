@@ -10,10 +10,10 @@ import TaskTable from "./components/TaskTable";
 import TaskCards from "./components/TaskCards";
 import TaskForm from "./components/TaskForm";
 import TaskDetailsModal from "./components/TaskDetailsModal";
+import { validateTaskForm } from "./taskFormValidation.js";
 import Pagination from "../../components/pagination/Pagination";
 import { getValidPage } from "../../components/pagination/paginationUtils.js";
 import { buildTaskPayload } from "../../../../../shared/taskPayload.js";
-import { validateTaskServiceDetails } from "../../../../../shared/taskServiceDetails.js";
 import { buildTaskListQuery, readTaskPaginationState } from "./taskPagination.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
@@ -110,10 +110,6 @@ function normalizeRoleName(role) {
   return aliases[value] ?? value;
 }
 
-function isFinalizedStatus(status) {
-  return ["terminada", "finalizada", "finalizado"].includes(String(status ?? "").trim().toLowerCase());
-}
-
 function getTaskStatusLabel(status) {
   const normalized = String(status ?? "").trim().toLowerCase();
 
@@ -154,7 +150,9 @@ function Tareas() {
   const [clients, setClients] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [form, setForm] = useState(emptyForm);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [serviceDetailsErrors, setServiceDetailsErrors] = useState({});
+  const [validationAttempted, setValidationAttempted] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [message, setMessage] = useState("");
@@ -306,23 +304,69 @@ function Tareas() {
 
   function handleChange(event) {
     const { name, value } = event.target;
-    setForm((current) => ({
-      ...current,
+    const nextForm = {
+      ...form,
       [name]: value,
       ...(name === "service" ? { serviceDetails: null } : {}),
-    }));
+    };
+    setForm(nextForm);
+
+    if (validationAttempted) {
+      const { fieldErrors: nextFieldErrors, serviceDetailsErrors: nextDetailsErrors } =
+        validateTaskForm({
+          form: nextForm,
+          tasks,
+          userId: user?.id,
+          isClient,
+          isEmployee,
+          editingId,
+          today: today(),
+          canWriteVisit: !isEmployee && (!isClient || editingId === null),
+          canWriteDetails: isClient ? editingId === null : !isEmployee,
+        });
+      setFieldErrors(nextFieldErrors);
+      setServiceDetailsErrors(nextDetailsErrors);
+    } else if (name === "visitDate") {
+      setFieldErrors((current) => ({
+        ...current,
+        visitDate: value && value < today()
+          ? "La fecha de visita no puede ser anterior a hoy."
+          : undefined,
+      }));
+    }
+
     if (name === "service") setServiceDetailsErrors({});
     setError("");
   }
 
   function handleServiceDetailsChange(serviceDetails) {
     setForm((current) => ({ ...current, serviceDetails }));
-    setServiceDetailsErrors({});
+    if (validationAttempted) {
+      const { serviceDetailsErrors: nextDetailsErrors } = validateTaskForm({
+        form: { ...form, serviceDetails },
+        tasks,
+        userId: user?.id,
+        isClient,
+        isEmployee,
+        editingId,
+        today: today(),
+        canWriteVisit: !isEmployee && (!isClient || editingId === null),
+        canWriteDetails: isClient ? editingId === null : !isEmployee,
+      });
+      setServiceDetailsErrors(nextDetailsErrors);
+    } else {
+      setServiceDetailsErrors({});
+    }
     setError("");
   }
 
   function handleClearVisit() {
     setForm((current) => ({ ...current, visitDate: "", visitTimeSlot: "" }));
+    setFieldErrors((current) => ({
+      ...current,
+      visitDate: undefined,
+      visitTimeSlot: undefined,
+    }));
     setError("");
   }
 
@@ -330,7 +374,9 @@ function Tareas() {
     setForm({ ...emptyForm });
     setEditingId(null);
     setError("");
+    setFieldErrors({});
     setServiceDetailsErrors({});
+    setValidationAttempted(false);
   }
 
   async function handleSubmit(event) {
@@ -338,49 +384,27 @@ function Tareas() {
     setError("");
     setMessage("");
 
-    const createdAt = editingId
-      ? tasks.find((task) => task.id === editingId)?.createdAt
-      : today();
-
-    if (!isClient && form.dueDate && form.dueDate < createdAt) {
-      setError("La fecha de finalización no puede ser anterior a la fecha de creación.");
-      return;
-    }
-
     const canWriteVisit = !isEmployee && (!isClient || editingId === null);
-    if (canWriteVisit && Boolean(form.visitDate) !== Boolean(form.visitTimeSlot)) {
-      setError("Seleccioná una fecha y una franja para la visita, o quitá ambos campos.");
-      return;
-    }
-
-    const employeeRequired = !isClient && !isEmployee
-      && (editingId === null || form.status !== "Vista");
-    if (employeeRequired && !form.employeeId) {
-      setError("Selecciona un operador registrado con rol operador.");
-      return;
-    }
-
     const canWriteDetails = isClient ? editingId === null : !isEmployee;
-    if (canWriteDetails && form.serviceDetails !== null) {
-      const detailErrors = validateTaskServiceDetails(form.service, form.serviceDetails);
-      if (Object.keys(detailErrors).length > 0) {
-        setServiceDetailsErrors(detailErrors);
-        setError("Revisá los detalles del servicio antes de continuar.");
-        return;
-      }
-    }
-
-    if (isClient && !editingId) {
-      const hasOpenRequestByService = tasks.some((task) => {
-        if (Number(task.clientId) !== Number(user?.id)) return false;
-        if (task.service !== form.service) return false;
-        return !isFinalizedStatus(task.status);
-      });
-
-      if (hasOpenRequestByService) {
-        setError("Ya tienes una solicitud activa para este tipo de servicio.");
-        return;
-      }
+    const validation = validateTaskForm({
+      form,
+      tasks,
+      userId: user?.id,
+      isClient,
+      isEmployee,
+      editingId,
+      today: today(),
+      canWriteVisit,
+      canWriteDetails,
+    });
+    setValidationAttempted(true);
+    setFieldErrors(validation.fieldErrors);
+    setServiceDetailsErrors(validation.serviceDetailsErrors);
+    if (
+      Object.keys(validation.fieldErrors).length > 0
+      || Object.keys(validation.serviceDetailsErrors).length > 0
+    ) {
+      return;
     }
 
     setSaving(true);
@@ -434,7 +458,9 @@ function Tareas() {
     setEditingId(task.id);
     setMessage("");
     setError("");
+    setFieldErrors({});
     setServiceDetailsErrors({});
+    setValidationAttempted(false);
     setShowForm(true);
   }
 
@@ -536,6 +562,7 @@ function Tareas() {
           canEditVisit={!isEmployee && (!isClient || editingId === null)}
           onClearVisit={handleClearVisit}
           serviceDetailsErrors={serviceDetailsErrors}
+          fieldErrors={fieldErrors}
           onServiceDetailsChange={handleServiceDetailsChange}
           tasks={tasks}
           today={today}

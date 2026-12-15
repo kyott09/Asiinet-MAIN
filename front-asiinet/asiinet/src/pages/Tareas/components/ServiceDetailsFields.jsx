@@ -1,9 +1,5 @@
 import { SERVICE_DETAIL_OPTIONS } from "../../../../../../shared/taskServiceDetails.js";
-
-function FieldError({ id, message }) {
-  if (!message) return null;
-  return <span className="tasks-field-error" id={id} role="alert">{message}</span>;
-}
+import TaskFieldError from "./TaskFieldError";
 
 function ServiceDetailsFields({ service, value, errors = {}, disabled = false, onChange }) {
   const fields = SERVICE_DETAIL_OPTIONS[service];
@@ -45,54 +41,69 @@ function ServiceDetailsFields({ service, value, errors = {}, disabled = false, o
               <div className="tasks-detail-field tasks-detail-field-wide" key={field.name}>
                 <span className="tasks-detail-label">{field.label}</span>
                 <div className="tasks-equipment-list">
-                  {equipment.map((item, index) => (
-                    <div className="tasks-equipment-row" key={`${field.name}-${index}`}>
-                      <label>
-                        <span>Equipo {index + 1}</span>
-                        <select
-                          value={item.type ?? ""}
-                          onChange={(event) => updateField(field.name, equipment.map((current, currentIndex) => (
-                            currentIndex === index ? { ...current, type: event.target.value } : current
-                          )))}
-                          required={field.required}
-                          disabled={disabled}
-                          aria-describedby={describedBy}
-                          aria-invalid={Boolean(error)}
+                  {equipment.map((item, index) => {
+                    const quantityInvalid = item.quantity !== ""
+                      && (!Number.isInteger(item.quantity)
+                        || item.quantity < field.minQuantity
+                        || item.quantity > field.maxQuantity);
+                    const typeError = error && !item.type ? "Seleccioná un equipo." : "";
+                    const quantityError = quantityInvalid
+                      ? `Usá una cantidad entre ${field.minQuantity} y ${field.maxQuantity}.`
+                      : error && item.quantity === "" ? "Completá la cantidad." : "";
+                    const typeErrorId = `${errorId}-${index}-type`;
+                    const quantityErrorId = `${errorId}-${index}-quantity`;
+
+                    return (
+                      <div className="tasks-equipment-row" key={`${field.name}-${index}`}>
+                        <label>
+                          <span>Equipo {index + 1}</span>
+                          <select
+                            value={item.type ?? ""}
+                            onChange={(event) => updateField(field.name, equipment.map((current, currentIndex) => (
+                              currentIndex === index ? { ...current, type: event.target.value } : current
+                            )))}
+                            required={field.required}
+                            disabled={disabled}
+                            aria-describedby={typeError ? typeErrorId : undefined}
+                            aria-invalid={Boolean(typeError)}
+                          >
+                            <option value="">Seleccioná un equipo</option>
+                            {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                          </select>
+                          <TaskFieldError id={typeErrorId} message={typeError} />
+                        </label>
+                        <label>
+                          <span>Cantidad</span>
+                          <input
+                            type="number"
+                            min={field.minQuantity}
+                            max={field.maxQuantity}
+                            step="1"
+                            value={item.quantity ?? ""}
+                            onChange={(event) => updateField(field.name, equipment.map((current, currentIndex) => (
+                              currentIndex === index
+                                ? { ...current, quantity: event.target.value === "" ? "" : Number(event.target.value) }
+                                : current
+                            )))}
+                            required={field.required}
+                            disabled={disabled}
+                            aria-describedby={quantityError ? quantityErrorId : undefined}
+                            aria-invalid={Boolean(quantityError)}
+                          />
+                          <TaskFieldError id={quantityErrorId} message={quantityError} />
+                        </label>
+                        <button
+                          className="tasks-button tasks-button-secondary tasks-equipment-remove"
+                          type="button"
+                          onClick={() => updateField(field.name, equipment.filter((_, currentIndex) => currentIndex !== index))}
+                          disabled={disabled || equipment.length <= (field.minItems ?? 0)}
+                          aria-label={`Quitar equipo ${index + 1}`}
                         >
-                          <option value="">Seleccioná un equipo</option>
-                          {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                        </select>
-                      </label>
-                      <label>
-                        <span>Cantidad</span>
-                        <input
-                          type="number"
-                          min={field.minQuantity}
-                          max={field.maxQuantity}
-                          step="1"
-                          value={item.quantity ?? ""}
-                          onChange={(event) => updateField(field.name, equipment.map((current, currentIndex) => (
-                            currentIndex === index
-                              ? { ...current, quantity: event.target.value === "" ? "" : Number(event.target.value) }
-                              : current
-                          )))}
-                          required={field.required}
-                          disabled={disabled}
-                          aria-describedby={describedBy}
-                          aria-invalid={Boolean(error)}
-                        />
-                      </label>
-                      <button
-                        className="tasks-button tasks-button-secondary tasks-equipment-remove"
-                        type="button"
-                        onClick={() => updateField(field.name, equipment.filter((_, currentIndex) => currentIndex !== index))}
-                        disabled={disabled || equipment.length <= (field.minItems ?? 0)}
-                        aria-label={`Quitar equipo ${index + 1}`}
-                      >
-                        Quitar
-                      </button>
-                    </div>
-                  ))}
+                          Quitar
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
                 {equipment.length < field.maxItems && (
                   <button
@@ -104,7 +115,12 @@ function ServiceDetailsFields({ service, value, errors = {}, disabled = false, o
                     Agregar equipo
                   </button>
                 )}
-                <FieldError id={errorId} message={error} />
+                <TaskFieldError
+                  id={errorId}
+                  message={error && equipment.length < (field.minItems ?? 0)
+                    ? error
+                    : ""}
+                />
               </div>
             );
           }
@@ -129,7 +145,7 @@ function ServiceDetailsFields({ service, value, errors = {}, disabled = false, o
                     </label>
                   ))}
                 </div>
-                <FieldError id={errorId} message={error} />
+                <TaskFieldError id={errorId} message={error} />
               </fieldset>
             );
           }
@@ -148,7 +164,7 @@ function ServiceDetailsFields({ service, value, errors = {}, disabled = false, o
                 <option value="">Seleccioná una opción</option>
                 {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
-              <FieldError id={errorId} message={error} />
+              <TaskFieldError id={errorId} message={error} />
             </label>
           );
         })}
