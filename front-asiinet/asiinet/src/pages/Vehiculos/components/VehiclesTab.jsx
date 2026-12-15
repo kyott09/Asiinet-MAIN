@@ -1,4 +1,8 @@
 import { useState, useMemo } from "react";
+import Pagination from "../../../components/pagination/Pagination";
+import { getValidPage } from "../../../components/pagination/paginationUtils.js";
+
+const PAGE_SIZE_OPTIONS = [10, 20, 30];
 
 export default function VehiclesTab({
   vehicles = [],
@@ -14,6 +18,8 @@ export default function VehiclesTab({
   const [selectedModelId, setSelectedModelId] = useState("");
   const [selectedEstado, setSelectedEstado] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
 
   // Modelos disponibles filtrados por la marca seleccionada
   const availableModels = useMemo(() => {
@@ -49,6 +55,17 @@ export default function VehiclesTab({
       return true;
     });
   }, [vehicles, selectedBrandId, selectedModelId, selectedEstado, searchQuery]);
+  const totalPages = Math.ceil(filteredVehicles.length / pageSize);
+  const currentPage = getValidPage(page, totalPages);
+  const visibleVehicles = filteredVehicles.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const updateFilter = (callback) => {
+    callback();
+    setPage(1);
+  };
 
   return (
     <div className="vehiculos-tabpanel-inner">
@@ -61,10 +78,10 @@ export default function VehiclesTab({
               id="filter-brand"
               className="vehiculos-select"
               value={selectedBrandId}
-              onChange={(e) => {
+              onChange={(e) => updateFilter(() => {
                 setSelectedBrandId(e.target.value);
                 setSelectedModelId(""); // reset model filter on brand change
-              }}
+              })}
             >
               <option value="">Todas las marcas</option>
               {brands.map((b) => (
@@ -81,7 +98,7 @@ export default function VehiclesTab({
               id="filter-model"
               className="vehiculos-select"
               value={selectedModelId}
-              onChange={(e) => setSelectedModelId(e.target.value)}
+              onChange={(e) => updateFilter(() => setSelectedModelId(e.target.value))}
             >
               <option value="">Todos los modelos</option>
               {availableModels.map((m) => (
@@ -99,7 +116,7 @@ export default function VehiclesTab({
               id="filter-estado"
               className="vehiculos-select"
               value={selectedEstado}
-              onChange={(e) => setSelectedEstado(e.target.value)}
+              onChange={(e) => updateFilter(() => setSelectedEstado(e.target.value))}
             >
               <option value="">Todos los estados</option>
               <option value="disponible">Disponible</option>
@@ -116,7 +133,7 @@ export default function VehiclesTab({
               className="vehiculos-input"
               placeholder="Patente, color..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => updateFilter(() => setSearchQuery(e.target.value))}
             />
           </div>
         </div>
@@ -175,7 +192,7 @@ export default function VehiclesTab({
               </tr>
             </thead>
             <tbody>
-              {filteredVehicles.map((v) => (
+              {visibleVehicles.map((v) => (
                 <tr key={v.id}>
                   <td>
                     <span className="badge-patente">{v.patente}</span>
@@ -230,6 +247,21 @@ export default function VehiclesTab({
             </tbody>
           </table>
         </div>
+      )}
+      {!loading && filteredVehicles.length > 0 && (
+        <Pagination
+          ariaLabel="Paginación de vehículos"
+          page={currentPage}
+          pageSize={pageSize}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+          total={filteredVehicles.length}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );

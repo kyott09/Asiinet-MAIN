@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import AccountActions from "../../components/dashboard/AccountActions";
 import DashboardSidebar from "../../components/dashboard/DashboardSidebar";
+import Pagination from "../../components/pagination/Pagination";
+import { getValidPage } from "../../components/pagination/paginationUtils.js";
 import "./Users.css";
 import UsersTable from "./components/UsersTable";
 import UsersCards from "./components/UsersCards";
@@ -21,6 +23,7 @@ const ROLES = [
   { value: "operador", label: "Operador" },
   { value: "cliente", label: "Cliente" },
 ];
+const USERS_PAGE_SIZE = 10;
 
 async function requestUsers(path = "", options = {}) {
   const response = await fetch(`${USERS_URL}${path}`, {
@@ -107,6 +110,9 @@ function Users() {
   const [selectedUser, setSelectedUser] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [page, setPage] = useState(1);
 
   const loadUsers = async () => {
     setLoading(true);
@@ -157,6 +163,20 @@ function Users() {
       dialog.close();
     }
   }, [dialogMode]);
+
+  const filteredUsers = users.filter((user) => {
+    const query = searchQuery.trim().toLocaleLowerCase("es");
+    const matchesQuery = !query
+      || String(user.nombre ?? "").toLocaleLowerCase("es").includes(query)
+      || String(user.email ?? "").toLocaleLowerCase("es").includes(query);
+    return matchesQuery && (!roleFilter || user.role === roleFilter);
+  });
+  const totalPages = Math.ceil(filteredUsers.length / USERS_PAGE_SIZE);
+  const currentPage = getValidPage(page, totalPages);
+  const visibleUsers = filteredUsers.slice(
+    (currentPage - 1) * USERS_PAGE_SIZE,
+    currentPage * USERS_PAGE_SIZE
+  );
 
   const closeDialog = () => {
     if (saving) return;
@@ -334,8 +354,60 @@ function Users() {
 
           {!loading && !loadError && users.length > 0 && (
             <>
-              <UsersTable users={users} roles={ROLES} formatDate={formatDate} renderUserActions={renderUserActions} />
-              <UsersCards users={users} roles={ROLES} formatDate={formatDate} renderUserActions={renderUserActions} />
+              <div className="users-filters">
+                <label className="users-filter" htmlFor="users-search">
+                  Buscar
+                  <input
+                    id="users-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => {
+                      setSearchQuery(event.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Nombre o correo"
+                  />
+                </label>
+                <label className="users-filter" htmlFor="users-role-filter">
+                  Rol
+                  <select
+                    id="users-role-filter"
+                    value={roleFilter}
+                    onChange={(event) => {
+                      setRoleFilter(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">Todos los roles</option>
+                    {ROLES.map((role) => (
+                      <option key={role.value} value={role.value}>{role.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {visibleUsers.length === 0 ? (
+                <div className="users-message users-empty">
+                  <h2>No encontramos usuarios</h2>
+                  <p>Probá con otro nombre, correo o rol.</p>
+                </div>
+              ) : (
+                <>
+                  <UsersTable users={visibleUsers} roles={ROLES} formatDate={formatDate} renderUserActions={renderUserActions} />
+                  <UsersCards users={visibleUsers} roles={ROLES} formatDate={formatDate} renderUserActions={renderUserActions} />
+                </>
+              )}
+              {filteredUsers.length > 0 && (
+                <Pagination
+                  ariaLabel="Paginación de usuarios"
+                  page={currentPage}
+                  pageSize={USERS_PAGE_SIZE}
+                  pageSizeOptions={[USERS_PAGE_SIZE]}
+                  total={filteredUsers.length}
+                  totalPages={totalPages}
+                  onPageChange={setPage}
+                  onPageSizeChange={() => {}}
+                />
+              )}
             </>
           )}
         </section>

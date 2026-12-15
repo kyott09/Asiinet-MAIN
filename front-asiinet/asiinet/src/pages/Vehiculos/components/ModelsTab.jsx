@@ -1,4 +1,8 @@
 import { useState, useMemo } from "react";
+import Pagination from "../../../components/pagination/Pagination";
+import { getValidPage } from "../../../components/pagination/paginationUtils.js";
+
+const PAGE_SIZE_OPTIONS = [10, 20, 30];
 
 export default function ModelsTab({
   models = [],
@@ -11,6 +15,8 @@ export default function ModelsTab({
 }) {
   const [selectedBrandId, setSelectedBrandId] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
 
   const filteredModels = useMemo(() => {
     return models.filter((m) => {
@@ -26,6 +32,17 @@ export default function ModelsTab({
       return true;
     });
   }, [models, selectedBrandId, searchQuery]);
+  const totalPages = Math.ceil(filteredModels.length / pageSize);
+  const currentPage = getValidPage(page, totalPages);
+  const visibleModels = filteredModels.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const updateFilter = (callback) => {
+    callback();
+    setPage(1);
+  };
 
   return (
     <div className="vehiculos-tabpanel-inner">
@@ -37,7 +54,7 @@ export default function ModelsTab({
               id="filter-model-brand"
               className="vehiculos-select"
               value={selectedBrandId}
-              onChange={(e) => setSelectedBrandId(e.target.value)}
+              onChange={(e) => updateFilter(() => setSelectedBrandId(e.target.value))}
             >
               <option value="">Todas las marcas</option>
               {brands.map((b) => (
@@ -56,7 +73,7 @@ export default function ModelsTab({
               className="vehiculos-input"
               placeholder="Nombre del modelo..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => updateFilter(() => setSearchQuery(e.target.value))}
             />
           </div>
         </div>
@@ -111,7 +128,7 @@ export default function ModelsTab({
               </tr>
             </thead>
             <tbody>
-              {filteredModels.map((m) => (
+              {visibleModels.map((m) => (
                 <tr key={m.id}>
                   <td>
                     <span style={{ fontFamily: "var(--mono)", color: "var(--text-muted)" }}>
@@ -151,6 +168,21 @@ export default function ModelsTab({
             </tbody>
           </table>
         </div>
+      )}
+      {!loading && filteredModels.length > 0 && (
+        <Pagination
+          ariaLabel="Paginación de modelos"
+          page={currentPage}
+          pageSize={pageSize}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+          total={filteredModels.length}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );

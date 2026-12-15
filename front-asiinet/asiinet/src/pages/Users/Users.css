@@ -113,6 +113,41 @@
   color: var(--graphite);
 }
 
+.users-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.users-filter {
+  display: grid;
+  min-width: min(100%, 240px);
+  gap: var(--space-2);
+  color: var(--graphite);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.users-filter input,
+.users-filter select {
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--graphite);
+  font: inherit;
+  font-weight: 400;
+}
+
+.users-filter input:focus-visible,
+.users-filter select:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
 .users-loading {
   display: grid;
   gap: var(--space-3);

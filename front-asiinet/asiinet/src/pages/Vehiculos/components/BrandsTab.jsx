@@ -1,4 +1,8 @@
 import { useState, useMemo } from "react";
+import Pagination from "../../../components/pagination/Pagination";
+import { getValidPage } from "../../../components/pagination/paginationUtils.js";
+
+const PAGE_SIZE_OPTIONS = [10, 20, 30];
 
 export default function BrandsTab({
   brands = [],
@@ -9,12 +13,25 @@ export default function BrandsTab({
   loading = false,
 }) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
 
   const filteredBrands = useMemo(() => {
     if (!searchQuery.trim()) return brands;
     const q = searchQuery.toLowerCase().trim();
     return brands.filter((b) => (b.descripcion || "").toLowerCase().includes(q));
   }, [brands, searchQuery]);
+  const totalPages = Math.ceil(filteredBrands.length / pageSize);
+  const currentPage = getValidPage(page, totalPages);
+  const visibleBrands = filteredBrands.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const updateSearch = (value) => {
+    setSearchQuery(value);
+    setPage(1);
+  };
 
   return (
     <div className="vehiculos-tabpanel-inner">
@@ -28,7 +45,7 @@ export default function BrandsTab({
               className="vehiculos-input"
               placeholder="Nombre de la marca..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => updateSearch(e.target.value)}
             />
           </div>
         </div>
@@ -82,7 +99,7 @@ export default function BrandsTab({
               </tr>
             </thead>
             <tbody>
-              {filteredBrands.map((b) => (
+              {visibleBrands.map((b) => (
                 <tr key={b.id}>
                   <td>
                     <span style={{ fontFamily: "var(--mono)", color: "var(--text-muted)" }}>
@@ -121,6 +138,21 @@ export default function BrandsTab({
             </tbody>
           </table>
         </div>
+      )}
+      {!loading && filteredBrands.length > 0 && (
+        <Pagination
+          ariaLabel="Paginación de marcas"
+          page={currentPage}
+          pageSize={pageSize}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+          total={filteredBrands.length}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(1);
+          }}
+        />
       )}
     </div>
   );

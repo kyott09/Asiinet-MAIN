@@ -31,18 +31,20 @@ function Pagination({
 
       {total > 0 && (
         <div className="pagination-controls">
-          <label className="pagination-size">
-            Elementos por página
-            <select
-              value={pageSize}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              disabled={loading}
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>{option}</option>
-              ))}
-            </select>
-          </label>
+          {pageSizeOptions.length > 1 && (
+            <label className="pagination-size">
+              Elementos por página
+              <select
+                value={pageSize}
+                onChange={(event) => onPageSizeChange(Number(event.target.value))}
+                disabled={loading}
+              >
+                {pageSizeOptions.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
+            </label>
+          )}
 
           <nav aria-label={ariaLabel} className="pagination-nav">
             <button
