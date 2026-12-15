@@ -44,7 +44,7 @@ Resume los componentes reutilizables de autenticación, panel, galería y calend
 - `TaskForm` adapta la asignación y edición al rol. La fecha de finalización es opcional para admin/supervisor al crear y editar, y para el operador al actualizar; el formulario indica `Sin fecha` si no hay valor. Cliente ve visita opcional solo al crear; admin/supervisor pueden gestionarla en cualquier estado. Una tarea sin operador puede permanecer así en `Vista`; si cambia a otro estado, el formulario solicita un operador.
 - `TaskTable` y `TaskCards` muestran `Sin fecha` cuando `dueDate` es null o vacío.
 - `ServiceDetailsFields` presenta los campos del servicio dentro de un `fieldset` y `legend`; recibe valor, errores y callbacks desde `Tareas/index.jsx`.
-- `TaskServiceDetailsDisplay` muestra el resumen en un disclosure accesible reutilizado por tabla y tarjetas.
+- `TaskServiceDetailsDisplay` abre la ficha de detalles específicos desde la tabla o las tarjetas; `TaskDetailsModal` muestra el número de solicitud, el servicio y su desglose específico en un diálogo centrado y compacto, cerrable con Escape, el botón de cierre o el backdrop.
 - La definición compartida en `shared/taskServiceDetails.js` mantiene opciones, etiquetas y límites en un único lugar.
 - `shared/taskVisitSlots.js` comparte franjas, etiquetas, formato de fecha sin conversión local y el texto `A coordinar` para formularios, tabla y tarjetas.
 - `Pagination` es presentacional y recibe el estado desde la página; muestra el rango en `aria-live`, navegación numerada con `aria-current="page"`, nombres accesibles y controles deshabilitados.
@@ -103,6 +103,8 @@ El menú móvil, su respuesta a Escape y el uso de teclado de los controles no s
 - `front-asiinet/asiinet/src/pages/Tareas/components/TaskCards.jsx`
 - `front-asiinet/asiinet/src/pages/Tareas/components/ServiceDetailsFields.jsx`
 - `front-asiinet/asiinet/src/pages/Tareas/components/TaskServiceDetailsDisplay.jsx`
+- `front-asiinet/asiinet/src/pages/Tareas/components/TaskDetailsModal.jsx`
+- `front-asiinet/asiinet/src/pages/Tareas/components/TaskDetailsModal.css`
 - `shared/taskServiceDetails.js`
 - `shared/taskVisitSlots.js`
 - `front-asiinet/asiinet/src/pages/Home/Home.jsx`

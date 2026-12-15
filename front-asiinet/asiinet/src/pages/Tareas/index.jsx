@@ -9,6 +9,7 @@ import TaskFilters from "./components/TaskFilters";
 import TaskTable from "./components/TaskTable";
 import TaskCards from "./components/TaskCards";
 import TaskForm from "./components/TaskForm";
+import TaskDetailsModal from "./components/TaskDetailsModal";
 import Pagination from "../../components/pagination/Pagination";
 import { getValidPage } from "../../components/pagination/paginationUtils.js";
 import { buildTaskPayload } from "../../../../../shared/taskPayload.js";
@@ -163,9 +164,11 @@ function Tareas() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [taskToDelete, setTaskToDelete] = useState(null);
+  const [selectedTask, setSelectedTask] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const deleteDialogRef = useRef(null);
   const deleteTriggerRef = useRef(null);
+  const detailsTriggerRef = useRef(null);
   const newTaskButtonRef = useRef(null);
   const searchEditStartedRef = useRef(false);
 
@@ -458,6 +461,16 @@ function Tareas() {
     setTaskToDelete(task);
   }
 
+  function handleViewTaskDetails(task, event) {
+    detailsTriggerRef.current = event.currentTarget;
+    setSelectedTask(task);
+  }
+
+  function closeTaskDetails() {
+    setSelectedTask(null);
+    window.requestAnimationFrame(() => detailsTriggerRef.current?.focus());
+  }
+
   function cancelDelete() {
     setTaskToDelete(null);
     setError("");
@@ -571,9 +584,9 @@ function Tareas() {
             </p>
           ) : (
             <>
-              <TaskTable filteredTasks={filteredTasks} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} />
+              <TaskTable filteredTasks={filteredTasks} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} onViewDetails={handleViewTaskDetails} />
 
-              <TaskCards filteredTasks={filteredTasks} pageTitle={pageTitle} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} />
+              <TaskCards filteredTasks={filteredTasks} pageTitle={pageTitle} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} onViewDetails={handleViewTaskDetails} />
             </>
           )}
           {!loading && !error && taskMeta && (
@@ -591,6 +604,9 @@ function Tareas() {
         </section>
       )}
 
+      {selectedTask && (
+        <TaskDetailsModal task={selectedTask} onClose={closeTaskDetails} />
+      )}
       <DeleteConfirm taskToDelete={taskToDelete} deleteDialogRef={deleteDialogRef} error={error} deletingId={deletingId} cancelDelete={cancelDelete} handleDelete={handleDelete} />
         </div>
       </main>

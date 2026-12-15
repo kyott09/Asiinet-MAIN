@@ -1,7 +1,7 @@
 import TaskServiceDetailsDisplay from "./TaskServiceDetailsDisplay";
 import { formatTaskVisit } from "../../../../../../shared/taskVisitSlots.js";
 
-function TaskTable({ filteredTasks, isClient, getTaskStatusLabel, canClientEditTask, handleEdit, canDeleteTask, requestDelete, deletingId }) {
+function TaskTable({ filteredTasks, isClient, getTaskStatusLabel, canClientEditTask, handleEdit, canDeleteTask, requestDelete, deletingId, onViewDetails }) {
   return (
               <div className="tasks-table-wrap" role="region" aria-label="Listado de tareas" tabIndex="0">
                 <table className="tasks-table">
@@ -44,7 +44,7 @@ function TaskTable({ filteredTasks, isClient, getTaskStatusLabel, canClientEditT
                       </td>
                       <td>{formatTaskVisit(task.visitDate, task.visitTimeSlot)}</td>
                       <td>{task.description}</td>
-                      <td><TaskServiceDetailsDisplay service={task.service} serviceDetails={task.serviceDetails} /></td>
+                      <td><TaskServiceDetailsDisplay task={task} onViewDetails={onViewDetails} /></td>
                       <td>
                         <div className="tasks-actions">
                           {isClient && canClientEditTask(task) && (
