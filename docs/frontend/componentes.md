@@ -15,7 +15,7 @@ Resume los componentes reutilizables de autenticación, panel, galería y calend
 
 ### Panel
 
-- `DashboardSidebar` arma la navegación a partir del usuario local y controla abrir/cerrar el menú pequeño; cierra con Escape cuando coincide el breakpoint móvil.
+- `DashboardSidebar` arma la navegación a partir del usuario local, muestra el enlace a Vehículos solo a `admin` y `supervisor`, y controla abrir/cerrar el menú pequeño; cierra con Escape cuando coincide el breakpoint móvil.
 - `AccountActions` muestra perfil, nombre/rol y acción de logout; escucha `storage` y `asiinet:user-updated` para sincronizar el perfil local.
 
 ### Galería

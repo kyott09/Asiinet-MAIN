@@ -97,10 +97,10 @@ function AppRoutes() {
         <Route
           path="/vehiculos"
           element={
-            <ProtectedRoute allowedRoles={["admin", "supervisor", "operador"]}>
+            <ProtectedRoute allowedRoles={["admin", "supervisor"]}>
               <Vehiculos />
             </ProtectedRoute>
-          } //Ruta protegida solo para usuarios con rol "admin", "supervisor" o "operador"
+          } //Ruta protegida solo para usuarios con rol "admin" o "supervisor"
         />
         <Route path="*" element={<NotFound />} />
       </Routes>

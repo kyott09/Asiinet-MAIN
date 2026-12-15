@@ -19,12 +19,13 @@ function DashboardSidebar() {
   const role = (user?.role ?? "cliente").toLowerCase();
   const isAdmin = role === "admin";
   const isClient = role === "cliente";
+  const canAccessVehicles = role === "admin" || role === "supervisor";
 
   const links = [
     { label: "Inicio", icon: "fa-house", href: "/panel" },
     { label: isClient ? "Solicitudes" : "Tareas", icon: "fa-list-check", href: "/tareas" },
     ...(!isClient ? [{ label: "Calendario", icon: "fa-calendar-days", href: "/calendario" }] : []),
-    ...(!isClient ? [{ label: "Vehículos", icon: "fa-truck", href: "/vehiculos" }] : []),
+    ...(canAccessVehicles ? [{ label: "Vehículos", icon: "fa-truck", href: "/vehiculos" }] : []),
     ...(isAdmin ? [{ label: "Usuarios", icon: "fa-users", href: "/users" }] : []),
   ];
   const upcomingLinks = [
