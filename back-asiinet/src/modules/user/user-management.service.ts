@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { AppError } from "../../middlewares/errors.js";
 import { normalizeRole } from "../../middlewares/auth.js";
+import type { Cuadrilla } from "../cuadrilla/cuadrilla.entity.js";
 import type { User } from "./user.entity.js";
 import { userManagementStore } from "./user-management.repository.js";
 
@@ -15,6 +16,7 @@ export interface UserManagementTransaction {
 export interface UserManagementStore {
   findAll(): Promise<User[]>;
   findByEmail(email: string): Promise<User | null>;
+  findCuadrillaById(id: number): Promise<Cuadrilla | null>;
   create(data: Partial<User>): Promise<User>;
   withAdminRowsLocked<T>(
     operation: (
@@ -29,12 +31,28 @@ export interface ManagedUser {
   nombre: string;
   email: string;
   role: string;
+  telefono: string | null;
+  cuadrilla: { id: number; nombre: string } | null;
   creadoEn: Date;
 }
 
 const allowedRoles = new Set(["admin", "supervisor", "operador", "cliente"]);
-const createFields = new Set(["nombre", "email", "password", "role"]);
-const updateFields = new Set(["nombre", "email", "role"]);
+const createFields = new Set([
+  "nombre",
+  "email",
+  "password",
+  "role",
+  "telefono",
+  "cuadrillaId",
+]);
+const updateFields = new Set([
+  "nombre",
+  "email",
+  "password",
+  "role",
+  "telefono",
+  "cuadrillaId",
+]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -57,6 +75,24 @@ const requiredString = (value: unknown, field: string) => {
   }
 
   return value.trim();
+};
+
+const validateOptionalString = (value: unknown, field: string) => {
+  if (value === null || value === "") return null;
+  if (typeof value !== "string") {
+    throw AppError.badRequest(`El campo ${field} no es válido`);
+  }
+
+  return value.trim() || null;
+};
+
+const validateCuadrillaId = (value: unknown) => {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
+    throw AppError.badRequest("El identificador de cuadrilla no es válido");
+  }
+
+  return value;
 };
 
 const validateRole = (value: unknown) => {
@@ -86,6 +122,10 @@ const toManagedUser = (user: User): ManagedUser => ({
   nombre: user.nombre || "Usuario",
   email: user.email,
   role: normalizeRole(user.role),
+  telefono: user.telefono ?? null,
+  cuadrilla: user.cuadrilla
+    ? { id: user.cuadrilla.id, nombre: user.cuadrilla.nombre }
+    : null,
   creadoEn: user.creadoEn,
 });
 
@@ -126,19 +166,35 @@ export const createUserManagementService = (
     const email = requiredString(body.email, "email");
     const password = validatePassword(body.password);
     const role = validateRole(body.role);
+    const data: Partial<User> = {
+      nombre,
+      email,
+      role,
+    };
+
+    if (Object.prototype.hasOwnProperty.call(body, "telefono")) {
+      data.telefono = validateOptionalString(body.telefono, "telefono");
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "cuadrillaId")) {
+      const cuadrillaId = validateCuadrillaId(body.cuadrillaId);
+      if (cuadrillaId === null) {
+        data.cuadrilla = null;
+      } else {
+        const cuadrilla = await store.findCuadrillaById(cuadrillaId);
+        if (!cuadrilla) {
+          throw AppError.notFound("Cuadrilla no encontrada");
+        }
+        data.cuadrilla = cuadrilla;
+      }
+    }
 
     if (await store.findByEmail(email)) {
       throw AppError.conflict("Ya existe un usuario con ese email");
     }
 
-    const passwordHash = await hashPassword(password);
+    data.passwordHash = await hashPassword(password);
     try {
-      return toManagedUser(await store.create({
-        nombre,
-        email,
-        passwordHash,
-        role,
-      }));
+      return toManagedUser(await store.create(data));
     } catch (error) {
       return throwIfDuplicateEmail(error);
     }
@@ -157,6 +213,27 @@ export const createUserManagementService = (
     }
     if (Object.prototype.hasOwnProperty.call(body, "role")) {
       updates.role = validateRole(body.role);
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(body, "password") &&
+      body.password !== ""
+    ) {
+      updates.passwordHash = await hashPassword(validatePassword(body.password));
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "telefono")) {
+      updates.telefono = validateOptionalString(body.telefono, "telefono");
+    }
+    if (Object.prototype.hasOwnProperty.call(body, "cuadrillaId")) {
+      const cuadrillaId = validateCuadrillaId(body.cuadrillaId);
+      if (cuadrillaId === null) {
+        updates.cuadrilla = null;
+      } else {
+        const cuadrilla = await store.findCuadrillaById(cuadrillaId);
+        if (!cuadrilla) {
+          throw AppError.notFound("Cuadrilla no encontrada");
+        }
+        updates.cuadrilla = cuadrilla;
+      }
     }
     if (Object.keys(updates).length === 0) {
       throw AppError.badRequest("Indicá al menos un campo para actualizar");

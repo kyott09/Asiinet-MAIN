@@ -23,9 +23,9 @@ Los endpoints se montan en el router de usuarios. Los cuerpos de alta y edición
 
 ## Contratos
 
-- `create` acepta `nombre`, `email`, `password` y `role`; son obligatorios y el rol debe normalizarse a `admin`, `supervisor`, `operador` o `cliente`. `validatePassword` en `user-management.service.ts` valida la contraseña administrativa entre 8 y 72 bytes UTF-8.
-- `update` acepta uno o más de `nombre`, `email` y `role`. El identificador debe ser entero seguro positivo.
-- `list` devuelve `id`, `nombre`, `email`, `role` y `creadoEn`; la proyección no incluye el hash de contraseña.
+- `create` acepta `nombre`, `email`, `password` y `role` obligatorios, además de `telefono` y `cuadrillaId` opcionales. La contraseña administrativa debe tener entre 8 y 72 bytes UTF-8. `cuadrillaId: null` deja la cuenta sin asignación.
+- `update` acepta uno o más de `nombre`, `email`, `role`, `password`, `telefono` y `cuadrillaId`. La contraseña vacía se interpreta como no cambiarla; `cuadrillaId: null` quita la asignación.
+- `list` devuelve `id`, `nombre`, `email`, `role`, `telefono`, `cuadrilla` (`{ id, nombre }` o `null`) y `creadoEn`; incluye la relación y nunca el hash de contraseña.
 - Alta, edición y baja detectan conflictos de email duplicado. Los errores se propagan por el manejador común.
 
 ## Reglas de negocio

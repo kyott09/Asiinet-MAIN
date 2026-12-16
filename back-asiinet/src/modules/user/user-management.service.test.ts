@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Cuadrilla } from "../cuadrilla/cuadrilla.entity.js";
 import type { User } from "./user.entity.js";
 import {
   createUserManagementService,
@@ -24,11 +25,22 @@ const makeUser = (
   ...overrides,
 });
 
+const makeCuadrilla = (id: number, nombre = `Cuadrilla ${id}`): Cuadrilla => ({
+  id,
+  nombre,
+  descripcion: null,
+  activa: true,
+  createdAt: new Date("2025-01-01T00:00:00.000Z"),
+  empleados: [],
+});
+
 const makeStore = (
   initialUsers: User[] = [],
-  taskAssignments: Record<number, { client: number; employee: number }> = {}
+  taskAssignments: Record<number, { client: number; employee: number }> = {},
+  cuadrillas: Cuadrilla[] = []
 ) => {
   const users = new Map(initialUsers.map((user) => [user.id, { ...user }]));
+  const teams = new Map(cuadrillas.map((cuadrilla) => [cuadrilla.id, cuadrilla]));
   let lock: Promise<void> = Promise.resolve();
 
   const findByEmail = async (email: string) =>
@@ -45,6 +57,7 @@ const makeStore = (
   const store: UserManagementStore = {
     findAll: async () => [...users.values()],
     findByEmail,
+    findCuadrillaById: async (id) => teams.get(id) ?? null,
     create: async (data) => {
       const id = Math.max(0, ...users.keys()) + 1;
       const user = makeUser(id, data.role ?? "cliente", data);
@@ -82,16 +95,21 @@ const makeStore = (
 
 const serviceFor = (
   initialUsers: User[] = [],
-  taskAssignments: Record<number, { client: number; employee: number }> = {}
+  taskAssignments: Record<number, { client: number; employee: number }> = {},
+  cuadrillas: Cuadrilla[] = []
 ) => {
-  const { store, users } = makeStore(initialUsers, taskAssignments);
+  const { store, users } = makeStore(initialUsers, taskAssignments, cuadrillas);
   return { service: createUserManagementService(store), users };
 };
 
 test("lists only the administrative user fields and normalizes roles", async () => {
+  const cuadrilla = makeCuadrilla(7, "Guardia de red");
   const { service } = serviceFor([
     makeUser(1, "user"),
-    makeUser(2, "empleado"),
+    makeUser(2, "empleado", {
+      telefono: "11 4444 1212",
+      cuadrilla,
+    }),
   ]);
 
   assert.deepEqual(await service.list(), [
@@ -100,6 +118,8 @@ test("lists only the administrative user fields and normalizes roles", async () 
       nombre: "Usuario 1",
       email: "usuario1@example.invalid",
       role: "cliente",
+      telefono: null,
+      cuadrilla: null,
       creadoEn: new Date("2025-01-01T00:00:00.000Z"),
     },
     {
@@ -107,6 +127,8 @@ test("lists only the administrative user fields and normalizes roles", async () 
       nombre: "Usuario 2",
       email: "usuario2@example.invalid",
       role: "operador",
+      telefono: "11 4444 1212",
+      cuadrilla: { id: 7, nombre: "Guardia de red" },
       creadoEn: new Date("2025-01-01T00:00:00.000Z"),
     },
   ]);
@@ -123,6 +145,58 @@ test("creates an administrative account with an accepted role and no hash in the
 
   assert.equal(created.role, "operador");
   assert.equal("passwordHash" in created, false);
+});
+
+test("creates and updates an operator with phone and a validated cuadrilla assignment", async () => {
+  const cuadrilla = makeCuadrilla(4, "Instalaciones");
+  const { service, users } = serviceFor([], {}, [cuadrilla]);
+  const created = await service.create({
+    nombre: "Operador nuevo",
+    email: "operador@example.invalid",
+    password: "abcdefgh",
+    role: "empleado",
+    telefono: "11 5555 1234",
+    cuadrillaId: 4,
+  });
+
+  assert.equal(created.role, "operador");
+  assert.equal(created.telefono, "11 5555 1234");
+  assert.deepEqual(created.cuadrilla, { id: 4, nombre: "Instalaciones" });
+
+  const updated = await service.update(
+    created.id,
+    { cuadrillaId: null, telefono: null },
+    99
+  );
+  assert.equal(updated.telefono, null);
+  assert.equal(updated.cuadrilla, null);
+  assert.equal(users.get(created.id)?.cuadrilla, null);
+});
+
+test("rejects assigning a missing cuadrilla", async () => {
+  const { service } = serviceFor();
+
+  await assert.rejects(
+    service.create({
+      nombre: "Operador nuevo",
+      email: "operador@example.invalid",
+      password: "abcdefgh",
+      role: "operador",
+      cuadrillaId: 33,
+    }),
+    { code: "NOT_FOUND" }
+  );
+});
+
+test("updates an account password only when a non-empty password is provided", async () => {
+  const { service, users } = serviceFor([makeUser(1, "operador")]);
+  const originalHash = users.get(1)?.passwordHash;
+
+  await service.update(1, { nombre: "Operador sin cambio", password: "" }, 99);
+  assert.equal(users.get(1)?.passwordHash, originalHash);
+
+  await service.update(1, { password: "newpass8" }, 99);
+  assert.notEqual(users.get(1)?.passwordHash, originalHash);
 });
 
 test("rejects request fields outside the administrative user allowlist", async () => {

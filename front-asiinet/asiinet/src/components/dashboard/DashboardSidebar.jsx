@@ -28,6 +28,7 @@ function DashboardSidebar() {
     ...(!isClient ? [{ label: "Calendario", icon: "fa-calendar-days", href: "/calendario" }] : []),
     ...(canAccessVehicles ? [{ label: "Vehículos", icon: "fa-truck", href: "/vehiculos" }] : []),
     ...(canAccessTeams ? [{ label: "Cuadrillas", icon: "fa-people-group", href: "/cuadrillas" }] : []),
+    ...(isAdmin ? [{ label: "Empleados", icon: "fa-id-badge", href: "/empleados" }] : []),
     ...(isAdmin ? [{ label: "Usuarios", icon: "fa-users", href: "/users" }] : []),
   ];
 

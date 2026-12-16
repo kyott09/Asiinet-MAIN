@@ -12,6 +12,7 @@ import Calendar from "../pages/Calendar";
 import CalendarLogs from "../pages/CalendarLogs";
 import Vehiculos from "../pages/Vehiculos";
 import Cuadrillas from "../pages/Cuadrillas";
+import Empleados from "../pages/Empleados";
 
 function getUserSession() {
   try {
@@ -77,6 +78,15 @@ function AppRoutes() {
               <Users />
             </ProtectedRoute>
           } //Ruta protegida que solo permite acceso a usuarios con rol "admin". requireAdmin se envía como True
+        />
+
+        <Route
+          path="/empleados"
+          element={
+            <ProtectedRoute requireAdmin>
+              <Empleados />
+            </ProtectedRoute>
+          }
         />
 
         <Route path="/galeria" element={<Navigate to="/" replace />} />

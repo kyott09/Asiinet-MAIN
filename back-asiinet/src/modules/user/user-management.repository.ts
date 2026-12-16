@@ -1,17 +1,23 @@
 import { AppDataSource } from "../../database/data-source.js";
 import { Task } from "../task/task.entity.js";
+import { Cuadrilla } from "../cuadrilla/cuadrilla.entity.js";
 import { User } from "./user.entity.js";
 import type { UserManagementStore } from "./user-management.service.js";
 
 export const userManagementStore: UserManagementStore = {
   async findAll() {
     return AppDataSource.getRepository(User).find({
+      relations: { cuadrilla: true },
       order: { id: "ASC" },
     });
   },
 
   async findByEmail(email) {
     return AppDataSource.getRepository(User).findOneBy({ email });
+  },
+
+  async findCuadrillaById(id) {
+    return AppDataSource.getRepository(Cuadrilla).findOneBy({ id });
   },
 
   async create(data) {

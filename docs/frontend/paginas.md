@@ -14,6 +14,7 @@ Resume el contenido, acceso, llamadas de red y estados visibles de cada página 
 | Panel (`/panel`) | Cualquier sesión local | Panel interno con navegación operativa, acceso a tareas y galería integrada para clientes. | Ninguno | Contenido estático; el texto de acción y la galería se adaptan al rol. |
 | Profile (`/profile`) | Cualquier sesión local | Datos personales y formulario de nombre, email, fecha, domicilio, teléfono y foto comprimida en JPEG (máximo 400×400 px). | `GET /api/users/me`, `PUT /api/users/me` | Carga inicial, guardado, éxito/error; la sesión se actualiza al guardar; 401 limpia sesión local y redirige a login. |
 | Users (`/users`) | Solo admin según `ProtectedRoute` | Tabla/lista adaptable de cuentas, roles y acciones de alta, edición y baja; búsqueda por nombre/correo, filtro por rol y paginación de 10 filas. | `GET /api/users`, `POST /api/users`, `PUT /api/users/:id`, `DELETE /api/users/:id` | Carga, error con reintento, lista vacía, aviso de éxito, diálogo y error de formulario; la búsqueda y el rol reinician la página. |
+| Empleados (`/empleados`) | Solo admin según `ProtectedRoute` | ABM exclusivo de operadores; permite buscar, filtrar por cuadrilla, paginar y asignar o quitar cuadrilla desde el formulario. La tabla muestra nombre, email, teléfono, equipo y estado de acceso. | `GET /api/users`, `POST /api/users`, `PUT /api/users/:id`, `DELETE /api/users/:id`, `GET /api/cuadrillas` | Carga, error con reintento, lista vacía, confirmación de baja, diálogo de alta/edición y avisos. El estado se muestra como habilitado porque el modelo no contempla suspensión de cuentas. |
 | Compatibilidad (`/home`) | Redirección | Redirige a `/panel`. | Ninguno | Mantiene enlaces antiguos al panel interno. |
 | Gallery (`/galeria`) | Redirección | Redirige a `/`; la galería es parte de Home pública. | Ninguno | El carrusel usa navegación local. |
 | Tareas (`/tareas`) | Cualquier sesión local | Solicitudes o tareas, búsqueda/filtro y formularios según rol; cada alta requiere dirección del servicio con campos dinámicos según el tipo de domicilio; `dueDate` es opcional para admin/supervisor al crear/editar y operador al actualizar, y se muestra `Sin fecha`; cliente elige visita opcional al crear y puede cancelar una solicitud pendiente propia; admin/supervisor gestionan fecha y franja en cualquier estado; todas las vistas muestran la visita programada o `A coordinar`. La tabla y las tarjetas abren una ficha modal compacta con el número de solicitud, servicio, dirección y desglose específico. El listado pagina en servidor y conserva página, tamaño y filtros en la URL. | `GET /api/tasks?page=&pageSize=&q=&status=`; `GET /api/users/assignables` para admin y supervisor; `POST`, `PUT`, `PATCH /api/tasks/:id/cancelar` y `DELETE` `/api/tasks/:id` según acción. | Carga, vacío, error, aviso de éxito, guardado/borrado/cancelación, confirmación de eliminación o cancelación, diálogo de detalles, filtros y rango/paginación accesibles. Un 401 elimina `user` de `sessionStorage` y navega a login. |
@@ -28,6 +29,7 @@ En Tareas, la solicitud de asignables se omite para cliente y operador; la pági
 Para Tareas, el tamaño inicial es 20 con opciones 10, 20 y 30. La API devuelve `meta` al paginar y conserva la respuesta histórica cuando no se envían `page` ni `pageSize`. El estado de la vista está en la query URL para compartirla y restaurarla con Atrás/Adelante; los filtros reinician la página a 1. Un borrado que deja vacía la última página lleva a la última página disponible.
 
 Usuarios muestra 10 cuentas por página y aplica la búsqueda por nombre/correo y el filtro de rol antes de paginar. Vehículos, modelos y marcas usan paginadores separados con tamaño inicial de 10 y opciones 20 y 30; cada búsqueda o filtro lleva su lista a la primera página.
+Empleados muestra 10 operadores por página; búsqueda por nombre/email y filtro por cuadrilla se aplican antes de paginar y reinician la página. La asignación directa usa `cuadrillaId`; `null` representa "Sin cuadrilla". La ruta y el enlace lateral son exclusivos de admin.
 
 ## Cómo se conecta
 
@@ -76,6 +78,8 @@ Las listas y formularios muestran estados explícitos, pero el tratamiento de 40
 - `shared/taskVisitSlots.js`
 - `front-asiinet/asiinet/src/pages/Calendar.jsx`
 - `front-asiinet/asiinet/src/pages/CalendarLogs.jsx`
+- `front-asiinet/asiinet/src/pages/Empleados.jsx`
+- `front-asiinet/asiinet/src/pages/Empleados.css`
 - `front-asiinet/asiinet/src/pages/CalendarLogs.css`
 - `front-asiinet/asiinet/src/pages/NotFound.jsx`
 - `front-asiinet/asiinet/src/services/calendarService.js`
