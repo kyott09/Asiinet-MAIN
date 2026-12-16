@@ -139,7 +139,7 @@ Hay una ruta catch-all/404 definida. Los módulos de empleados, roles y document
 - `src/pages/Login.jsx`, `Register.jsx`: formularios y componentes comunes en `components/auth/`.
 - `src/pages/Home/Home.jsx`: página institucional pública con tipos de servicio, galería local y acción principal según sesión/rol.
 - `src/pages/Panel.jsx`: panel interno con navegación, información de operaciones y galería para clientes; no es un tablero de métricas de la API.
-- `src/pages/Profile.jsx`: perfil, incluido `fotoPerfil` como Data URL leído en el navegador.
+- `src/pages/Profile.jsx`: perfil, incluido `telefono` y `fotoPerfil` como Data URL comprimido en el navegador.
 - `src/pages/Tareas.jsx`: listado, búsqueda/filtro, formularios, confirmación de borrado, tabla y representación para móvil.
 - `src/pages/Tareas/components/ServiceAddressFields.jsx`: dirección del servicio con campos dinámicos y validación por tipo de domicilio en solicitudes/tareas.
 - `src/pages/Users.jsx`: gestión administrativa de usuarios, con tabla adaptable, alta, edición de nombre/email/rol y borrado confirmado.
@@ -168,7 +168,7 @@ Todas las rutas, salvo que se indique, están bajo `/api`. Las rutas de usuarios
 | `POST /users/login` | No | Recibe `{ email, password }`; devuelve `{ token, user }` y también fija la cookie `token`. La cookie es HTTP-only, SameSite Lax, dura una hora y es `Secure` solo con `NODE_ENV=production`. |
 | `POST /users/logout` | No | Limpia la cookie `token`. |
 | `GET /users/me` | Sí | Devuelve `{ user }` del usuario del JWT. |
-| `PUT /users/me` | Sí | Actualiza `nombre`, `email`, `fechaNacimiento`, `domicilio` y `fotoPerfil`; devuelve `{ message, user }`. |
+| `PUT /users/me` | Sí | Actualiza `nombre`, `email`, `fechaNacimiento`, `domicilio`, `telefono` y `fotoPerfil`; devuelve `{ message, user }`. |
 | `GET /users/assignables` | Sí + `users:read` | Devuelve `{ clients, employees }`, con elementos `{ id, nombre, email }`. Solo alimenta los selectores de tareas; no es una API general de administración. |
 | `GET /users/admin-only` | Sí + rol admin | Endpoint de comprobación de acceso administrativo. |
 | `GET /users` | Sí + `users:write` | Solo admin. Devuelve `{ users }` con `id`, `nombre`, `email`, `role` y `creadoEn`; nunca incluye `passwordHash`. |
@@ -253,7 +253,7 @@ Las validaciones por rol difieren: todos los cuerpos se validan con schemas Zod 
 
 `database/data-source.ts` conecta a MySQL mediante `mysql2` y registra las entidades `User`, `Task` y `Event`. `synchronize: true` sincroniza el esquema al iniciar; no hay migraciones TypeORM configuradas en el proyecto. Es conveniente para el entorno actual, pero los cambios de esquema requieren cautela antes de usarse con datos de producción.
 
-Entidad `User` en tabla `usuarios`: `id`, `nombre`, `email` único, `passwordHash`, `role`, `fechaNacimiento`, `domicilio`, `fotoPerfil` y `creadoEn`. Las contraseñas se guardan con bcrypt; nunca serializar `passwordHash` en respuestas. El perfil permite almacenar una imagen como Data URL en `fotoPerfil`; considerar tamaño/base de datos antes de cambiar este comportamiento.
+Entidad `User` en tabla `usuarios`: `id`, `nombre`, `email` único, `passwordHash`, `role`, `fechaNacimiento`, `domicilio`, `telefono`, `fotoPerfil` (`longtext`) y `creadoEn`. Las contraseñas se guardan con bcrypt; nunca serializar `passwordHash` en respuestas. El perfil almacena una imagen JPEG como Data URL, redimensionada a un máximo de 400×400 px en el navegador. Express limita los cuerpos JSON y URL-encoded a 10 MB.
 
 Entidad `Event` en tabla `eventos`: `id`, `titulo`, `tipo`, `fecha`, `horario` (`varchar(10)`, nullable), `descripcion`, `creadorId` con relación ManyToOne a `User` (`onDelete: CASCADE`), `creadoEn` y `actualizadoEn`. Al eliminar un usuario, sus eventos se eliminan en cascada.
 

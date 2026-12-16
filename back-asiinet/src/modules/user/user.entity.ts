@@ -30,8 +30,11 @@ export class User {
   @Column({ type: "varchar", nullable: true })
   domicilio!: string | null;
 
+  @Column({ type: "varchar", nullable: true })
+  telefono!: string | null;
 
-  @Column({ type: "text", nullable: true })
+
+  @Column({ type: "longtext", nullable: true })
   fotoPerfil!: string | null;
 
 

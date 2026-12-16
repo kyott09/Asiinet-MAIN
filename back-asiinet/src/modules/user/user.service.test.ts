@@ -40,6 +40,7 @@ test("public user serialization excludes passwordHash", () => {
     role: "cliente",
     fechaNacimiento: null,
     domicilio: null,
+    telefono: "+54 376 4123456",
     fotoPerfil: null,
     creadoEn: new Date(),
   } satisfies User;
@@ -48,4 +49,5 @@ test("public user serialization excludes passwordHash", () => {
 
   assert.equal("passwordHash" in publicUser, false);
   assert.equal(publicUser.role, "cliente");
+  assert.equal(publicUser.telefono, "+54 376 4123456");
 });

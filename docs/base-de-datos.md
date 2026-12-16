@@ -25,7 +25,7 @@ Las relaciones de las tareas permiten que una cuenta sea cliente o empleado de v
 
 | Entidad y tabla | Campos declarados | Relaciones y borrado |
 | --- | --- | --- |
-| `User` — `usuarios` | `id`, `nombre`, `email`, `passwordHash`, `role`, `fechaNacimiento`, `domicilio`, `fotoPerfil`, `creadoEn` | `email` es único. No declara relaciones salientes. |
+| `User` — `usuarios` | `id`, `nombre`, `email`, `passwordHash`, `role`, `fechaNacimiento`, `domicilio`, `telefono`, `fotoPerfil`, `creadoEn` | `email` es único; `telefono` es `varchar` nullable y `fotoPerfil` es `longtext` nullable. No declara relaciones salientes. |
 | `Task` — `tareas` | `id`, `client`, `clientId`, `employee`, `employeeId`, `createdAt`, `dueDate`, `visitDate`, `visitTimeSlot`, `description`, `service`, `serviceDetails`, `serviceAddress`, `priority`, `status` | `dueDate` (`date`), `serviceDetails` y `serviceAddress` (`simple-json`) son nullable; `visitDate` (`date`) y `visitTimeSlot` (`varchar`) son nullable. `clientUser` y `employeeUser` son relaciones opcionales a `User`; ambas declaran `onDelete: SET NULL`. |
 | `Event` — `eventos` | `id`, `titulo`, `tipo`, `fecha`, `horario`, `descripcion`, `creadorId`, `creadoEn`, `actualizadoEn` | `horario` es `varchar(10)` nullable. Relación requerida con `User`; declara `onDelete: CASCADE`. |
 | `CalendarLog` — `calendar_logs` | `id`, `accion`, `eventoTitulo`, `fechaEvento`, `horarioEvento`, `detalles`, `usuarioId`, `usuarioNombre`, `createdAt` | `horarioEvento` y `detalles` son nullable. `usuarioId` y `usuarioNombre` son una instantánea del actor, sin relación foránea, para conservar el historial. |

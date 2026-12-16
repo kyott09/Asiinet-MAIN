@@ -20,6 +20,7 @@ const submitRegistration = async (body: Record<string, unknown>) => {
       role,
       fechaNacimiento: null,
       domicilio: null,
+      telefono: null,
       fotoPerfil: null,
     };
   };

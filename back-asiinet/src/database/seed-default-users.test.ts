@@ -16,6 +16,7 @@ test("creates two clients and two operators only once", async () => {
       role: "cliente",
       fechaNacimiento: null,
       domicilio: null,
+      telefono: null,
       fotoPerfil: null,
       creadoEn: new Date(),
       ...user,
@@ -51,6 +52,7 @@ test("repairs demo account roles without resetting existing passwords", async ()
     role: "admin",
     fechaNacimiento: null,
     domicilio: null,
+    telefono: null,
     fotoPerfil: null,
     creadoEn: new Date(),
   } satisfies User;

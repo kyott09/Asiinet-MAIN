@@ -76,6 +76,12 @@
   gap: 16px;
 }
 
+.profile-field-row.three-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
 .profile-field {
   display: flex;
   min-width: 0;
@@ -173,6 +179,10 @@
 
 @media (max-width: 560px) {
   .profile-field-row.two-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-field-row.three-columns {
     grid-template-columns: 1fr;
   }
 

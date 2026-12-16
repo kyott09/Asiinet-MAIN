@@ -59,12 +59,13 @@ export const updateProfile = asyncHandler(async (req: Request, res: Response) =>
     return res.status(401).json({ message: "No autenticado" });
   }
 
-  const { nombre, email, fechaNacimiento, domicilio, fotoPerfil } = req.body;
+  const { nombre, email, fechaNacimiento, domicilio, telefono, fotoPerfil } = req.body;
   const updatedUser = await userService.updateProfile(user.id, {
     nombre,
     email,
     fechaNacimiento,
     domicilio,
+    telefono,
     fotoPerfil,
   });
 

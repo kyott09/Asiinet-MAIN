@@ -8,7 +8,7 @@ Gestiona el registro público, el inicio y cierre de sesión, el perfil propio y
 
 - `createRegisterHandler` en `user.controller.ts` toma `email`, `password` y `nombre` del cuerpo y llama a `userService.register` forzando el rol `cliente`. El rol del registro público siempre es cliente.
 - `register` responde 201 con el usuario público. `login` valida credenciales mediante `userService.login`, establece la cookie de sesión y responde 201. `logout` limpia la cookie y responde 200.
-- `getCurrentUser` devuelve el perfil de la sesión en `{ user }`. `updateProfile` permite enviar `nombre`, `email`, `fechaNacimiento`, `domicilio` y `fotoPerfil` para el usuario autenticado.
+- `getCurrentUser` devuelve el perfil de la sesión en `{ user }`. `updateProfile` permite enviar `nombre`, `email`, `fechaNacimiento`, `domicilio`, `telefono` y `fotoPerfil` para el usuario autenticado.
 - `getAssignableUsers` devuelve `{ clients, employees }`; `getAssignableUsers` en el servicio limita `clients` a rol cliente y `employees` a roles operador o empleado, con `id`, `nombre` y `email`.
 
 ## Cómo se conecta
@@ -32,7 +32,7 @@ El formulario público de registro exige contraseña de 6 caracteres y el servid
 
 - `register` en `user.service.ts` busca email duplicado, cifra la contraseña y construye el usuario público sin exponer el hash. Aunque el servicio contiene normalización de roles, el controlador público siempre le pasa `cliente`.
 - `login` en `user.service.ts` compara la contraseña con el hash almacenado y emite la identidad autenticada; las credenciales inválidas generan error.
-- `updateProfile` en `user.service.ts` comprueba conflicto de email y normaliza los campos de fecha que procesa. Los campos aceptados por el controlador son los enumerados en Responsabilidades.
+- `updateProfile` en `user.service.ts` comprueba conflicto de email, normaliza los campos de fecha y guarda el teléfono vacío como `NULL`. Los campos aceptados por el controlador son los enumerados en Responsabilidades.
 - `getAssignableUsers` en `user.service.ts` no es un listado general: devuelve clientes y operadores/empleados para selección de asignaciones.
 
 ## Errores y limitaciones conocidas

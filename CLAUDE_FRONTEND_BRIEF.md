@@ -61,7 +61,7 @@ Las rutas registradas en `src/routes/AppRoutes.jsx` son:
 | `/register` | Crear cuenta | Registro con nombre, email y contraseña. |
 | `/panel` | Panel operativo | Requiere usuario en `sessionStorage`. |
 | `/home` | Compatibilidad | Redirige a `/panel`. |
-| `/profile` | Perfil | Editar nombre, email, foto, fecha de nacimiento y domicilio. Requiere sesión. |
+| `/profile` | Perfil | Editar nombre, email, foto, fecha de nacimiento, domicilio y teléfono. Requiere sesión. |
 | `/users` | Usuarios | Protegida para `role === "admin"`; lista usuarios reales y permite alta, edición de nombre/email/rol y eliminación confirmada. |
 | `/galeria` | Redirección a Home | Redirige a `/`; la galería se muestra en la portada pública. |
 | `/tareas` | Tareas | Protegida; CRUD conectado a la API. |
@@ -89,9 +89,10 @@ Hay una ruta catch-all que muestra la pantalla 404 para direcciones desconocidas
 
 ### Perfil
 
-- `GET /api/users/me` carga los datos actuales; `PUT /api/users/me` actualiza `nombre`, `email`, `fechaNacimiento`, `domicilio` y `fotoPerfil`.
+- `GET /api/users/me` carga los datos actuales; `PUT /api/users/me` actualiza `nombre`, `email`, `fechaNacimiento`, `domicilio`, `telefono` y `fotoPerfil`.
 - Campos opcionales de perfil: fecha, domicilio y foto.
-- La foto actualmente se lee en el navegador como Data URL. Al actualizar el usuario, el frontend actualiza también `sessionStorage` y emite `asiinet:user-updated`.
+- El teléfono es opcional y se incluye en las respuestas del perfil y de login.
+- La foto se redimensiona a un máximo de 400×400 px y se convierte a JPEG antes de leerse como Data URL. El backend acepta cuerpos JSON y URL-encoded de hasta 10 MB y guarda la foto en `longtext`. Al actualizar el usuario, el frontend actualiza también `sessionStorage` y emite `asiinet:user-updated`.
 - Un `401` elimina la sesión local y redirige a inicio de sesión.
 
 ### Tareas

@@ -19,6 +19,7 @@ export const toPublicUser = (created: User) => ({
   role: normalizeRole(created.role),
   fechaNacimiento: formatUserDate(created.fechaNacimiento),
   domicilio: created.domicilio || null,
+  telefono: created.telefono || null,
   fotoPerfil: created.fotoPerfil || null,
 });
 
@@ -176,6 +177,7 @@ export const login = async (email: string, password: string) => {
       role: normalizeRole(user.role),
       fechaNacimiento: formatUserDate(user.fechaNacimiento),
       domicilio: user.domicilio || null,
+      telefono: user.telefono || null,
       fotoPerfil: user.fotoPerfil || null,
     },
   };
@@ -194,13 +196,21 @@ export const getCurrentUserData = async (userId: number) => {
     role: normalizeRole(user.role),
     fechaNacimiento: formatUserDate(user.fechaNacimiento),
     domicilio: user.domicilio || null,
+    telefono: user.telefono || null,
     fotoPerfil: user.fotoPerfil || null,
   };
 };
 
 export const updateProfile = async (
   userId: number,
-  payload: { nombre?: string; email?: string; fechaNacimiento?: string | null; domicilio?: string | null; fotoPerfil?: string | null }
+  payload: {
+    nombre?: string;
+    email?: string;
+    fechaNacimiento?: string | null;
+    domicilio?: string | null;
+    telefono?: string | null;
+    fotoPerfil?: string | null;
+  }
 ) => {
   const user = await userRepository.findById(userId);
   if (!user) {
@@ -222,6 +232,7 @@ export const updateProfile = async (
       ? user.fechaNacimiento
       : parseDateOnlyToDate(normalizeDateOnlyValue(user.fechaNacimiento));
   const nextDomicilio = payload.domicilio !== undefined ? (payload.domicilio ?? null) : user.domicilio ?? null;
+  const nextTelefono = payload.telefono !== undefined ? (payload.telefono?.trim() || null) : user.telefono ?? null;
   const nextFotoPerfil = payload.fotoPerfil !== undefined ? (payload.fotoPerfil?.trim() || null) : user.fotoPerfil ?? null;
 
   const updatedUser = await userRepository.updateUser(userId, {
@@ -229,6 +240,7 @@ export const updateProfile = async (
     email: nextEmail,
     fechaNacimiento: nextFechaNacimiento,
     domicilio: nextDomicilio,
+    telefono: nextTelefono,
     fotoPerfil: nextFotoPerfil,
   });
 
@@ -243,6 +255,7 @@ export const updateProfile = async (
     role: normalizeRole(updatedUser.role),
     fechaNacimiento: formatUserDate(updatedUser.fechaNacimiento),
     domicilio: updatedUser.domicilio || null,
+    telefono: updatedUser.telefono || null,
     fotoPerfil: updatedUser.fotoPerfil || null,
   };
 };

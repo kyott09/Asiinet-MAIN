@@ -6,6 +6,84 @@ import "./Profile.css";
 import "../components/ui/ActionButton.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
+const MAX_PROFILE_IMAGE_BYTES = 6 * 1024 * 1024;
+const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024;
+const MAX_PROFILE_IMAGE_DIMENSION = 400;
+
+function compressProfileImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) {
+      reject(new Error("Elegí un archivo de imagen válido."));
+      return;
+    }
+
+    if (file.size > MAX_SOURCE_IMAGE_BYTES) {
+      reject(new Error("La imagen original no puede superar los 20 MB."));
+      return;
+    }
+
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      try {
+        if (!image.naturalWidth || !image.naturalHeight) {
+          throw new Error("La imagen seleccionada no tiene dimensiones válidas.");
+        }
+
+        const scale = Math.min(
+          1,
+          MAX_PROFILE_IMAGE_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight)
+        );
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          throw new Error("No se pudo procesar la imagen.");
+        }
+
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+          if (!blob) {
+            reject(new Error("No se pudo comprimir la imagen."));
+            return;
+          }
+
+          if (blob.size > MAX_PROFILE_IMAGE_BYTES) {
+            reject(new Error("La imagen comprimida supera el límite permitido."));
+            return;
+          }
+
+          try {
+            const reader = new FileReader();
+            reader.onload = () => {
+              if (typeof reader.result !== "string") {
+                reject(new Error("No se pudo leer la imagen comprimida."));
+                return;
+              }
+              resolve(reader.result);
+            };
+            reader.onerror = () => reject(new Error("No se pudo leer la imagen comprimida."));
+            reader.readAsDataURL(blob);
+          } catch (error) {
+            reject(error instanceof Error ? error : new Error("No se pudo leer la imagen comprimida."));
+          }
+        }, "image/jpeg", 0.8);
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error("No se pudo procesar la imagen."));
+      }
+    };
+
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("No se pudo abrir la imagen seleccionada."));
+    };
+    image.src = objectUrl;
+  });
+}
 
 function getUserSession() {
   try {
@@ -22,6 +100,7 @@ function toProfileForm(payload) {
     email: payload?.email || "",
     fechaNacimiento: payload?.fechaNacimiento || "",
     domicilio: payload?.domicilio || "",
+    telefono: payload?.telefono || "",
     fotoPerfil: payload?.fotoPerfil || "",
   };
 }
@@ -82,15 +161,17 @@ function Profile() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleImageUpload = (event) => {
+  const handleImageUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setForm((prev) => ({ ...prev, fotoPerfil: reader.result || "" }));
-    };
-    reader.readAsDataURL(file);
+    setMessage({ type: "", text: "" });
+    try {
+      const fotoPerfil = await compressProfileImage(file);
+      setForm((prev) => ({ ...prev, fotoPerfil }));
+    } catch (error) {
+      setMessage({ type: "error", text: error.message || "No se pudo procesar la imagen." });
+    }
   };
 
   const handleSubmit = async (event) => {
@@ -110,6 +191,7 @@ function Profile() {
           email: form.email,
           fechaNacimiento: form.fechaNacimiento || null,
           domicilio: form.domicilio || null,
+          telefono: form.telefono || null,
           fotoPerfil: form.fotoPerfil || null,
         }),
       });
@@ -204,7 +286,7 @@ function Profile() {
             </label>
           </div>
 
-          <div className="profile-field-row two-columns">
+          <div className="profile-field-row three-columns">
             <label className="profile-field">
               <span>Fecha de nacimiento</span>
               <input
@@ -212,6 +294,17 @@ function Profile() {
                 type="date"
                 value={form.fechaNacimiento}
                 onChange={handleChange}
+              />
+            </label>
+
+            <label className="profile-field">
+              <span>Teléfono</span>
+              <input
+                name="telefono"
+                type="tel"
+                value={form.telefono}
+                onChange={handleChange}
+                placeholder="Ej: +54 376 4123456"
               />
             </label>
 

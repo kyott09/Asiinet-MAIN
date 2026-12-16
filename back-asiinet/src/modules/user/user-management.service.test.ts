@@ -18,6 +18,7 @@ const makeUser = (
   role,
   fechaNacimiento: null,
   domicilio: null,
+  telefono: null,
   fotoPerfil: null,
   creadoEn: new Date("2025-01-01T00:00:00.000Z"),
   ...overrides,
