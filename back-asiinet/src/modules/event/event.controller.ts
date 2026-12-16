@@ -48,6 +48,11 @@ const createEventSchema = z
     fecha: z
       .string({ message: "La fecha es obligatoria" })
       .refine(isValidCalendarDate, "Fecha inválida (debe ser YYYY-MM-DD y fecha real)"),
+    horario: z
+      .string()
+      .max(10, "El horario no puede superar los 10 caracteres")
+      .nullable()
+      .optional(),
     descripcion: z
       .string()
       .max(500, "La descripción no puede superar los 500 caracteres")
@@ -77,6 +82,11 @@ const updateEventSchema = z
     fecha: z
       .string()
       .refine(isValidCalendarDate, "Fecha inválida (debe ser YYYY-MM-DD y fecha real)")
+      .optional(),
+    horario: z
+      .string()
+      .max(10, "El horario no puede superar los 10 caracteres")
+      .nullable()
       .optional(),
     descripcion: z
       .string()
@@ -112,6 +122,23 @@ export const getEvents = async (
     const month = parseMonthParam(req.query.month);
     const events = await eventService.getAll(req.user, month);
     res.json(events);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getCalendarLogs = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    if (!req.user) {
+      throw AppError.unauthorized("Sesión requerida");
+    }
+
+    const logs = await eventService.getLogs(req.user);
+    res.json({ logs });
   } catch (error) {
     next(error);
   }

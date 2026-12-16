@@ -9,6 +9,7 @@ import Profile from "../pages/Profile";
 import Tareas from "../pages/Tareas";
 import NotFound from "../pages/NotFound";
 import Calendar from "../pages/Calendar";
+import CalendarLogs from "../pages/CalendarLogs";
 import Vehiculos from "../pages/Vehiculos";
 
 function getUserSession() {
@@ -93,6 +94,14 @@ function AppRoutes() {
               <Calendar />
             </ProtectedRoute>
           } //Ruta protegida solo para usuarios con rol "admin", "supervisor" o "operador"
+        />
+        <Route
+          path="/calendario/logs"
+          element={
+            <ProtectedRoute allowedRoles={["admin", "supervisor"]}>
+              <CalendarLogs />
+            </ProtectedRoute>
+          }
         />
         <Route
           path="/vehiculos"

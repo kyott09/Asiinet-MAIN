@@ -19,6 +19,7 @@ import {
 } from "./event.controller.js";
 import { createEventService } from "./event.service.js";
 import { hasPermission } from "../../middlewares/auth.js";
+import type { CalendarLogAction } from "./calendar-log.entity.js";
 
 // ---------------------------------------------------------------------------
 // Helpers de almacén simulado
@@ -29,6 +30,7 @@ type StoredEvent = {
   titulo: string;
   tipo: string;
   fecha: string;
+  horario: string | null;
   descripcion: string | null;
   creadorId: number;
   creador: { id: number; nombre: string };
@@ -109,6 +111,33 @@ test("parseEventCreateInput acepta payload válido", () => {
   assert.equal(result.fecha, "2026-10-15");
 });
 
+test("parseEventCreateInput acepta horario opcional y limita su longitud", () => {
+  const result = parseEventCreateInput({
+    titulo: "Reunión de equipo",
+    tipo: "reunion",
+    fecha: "2026-10-15",
+    horario: "12:00",
+  });
+  assert.equal(result.horario, "12:00");
+  assert.equal(
+    parseEventCreateInput({
+      titulo: "Reunión de equipo",
+      tipo: "reunion",
+      fecha: "2026-10-15",
+      horario: "12hs",
+    }).horario,
+    "12hs"
+  );
+  assert.throws(() =>
+    parseEventCreateInput({
+      titulo: "Reunión de equipo",
+      tipo: "reunion",
+      fecha: "2026-10-15",
+      horario: "12345678901",
+    })
+  );
+});
+
 test("parseEventCreateInput rechaza título vacío", () => {
   assert.throws(() =>
     parseEventCreateInput({ titulo: "", tipo: "reunion", fecha: "2026-10-15" })
@@ -168,6 +197,11 @@ test("parseEventUpdateInput acepta actualización parcial válida", () => {
   assert.equal(result.titulo, "Nuevo título");
 });
 
+test("parseEventUpdateInput permite establecer o limpiar el horario", () => {
+  assert.equal(parseEventUpdateInput({ horario: "12:00" }).horario, "12:00");
+  assert.equal(parseEventUpdateInput({ horario: null }).horario, null);
+});
+
 test("parseEventUpdateInput rechaza campos extra", () => {
   assert.throws(() =>
     parseEventUpdateInput({ titulo: "OK", creadorId: 1 } as object)
@@ -215,6 +249,134 @@ test("la fecha se guarda como YYYY-MM-DD sin desfase de zona horaria", () => {
 // 6. Propiedad del creador — servicio simulado
 // ---------------------------------------------------------------------------
 
+test("el servicio guarda y permite limpiar el horario del evento", async () => {
+  const store = makeStore();
+  const service = createEventService(store);
+
+  const created = await service.create(
+    {
+      titulo: "Reunión de equipo",
+      tipo: "reunion",
+      fecha: "2026-10-15",
+      horario: "12:00",
+    },
+    { id: 10 }
+  );
+  assert.equal(created.horario, "12:00");
+
+  const updated = await service.update(1, { horario: null }, { id: 10 });
+  assert.equal(updated.horario, null);
+});
+
+test("operador y empleado no pueden crear eventos antes de hoy", async () => {
+  const store = makeStore();
+  const service = createEventService(store, undefined, () => "2026-10-15");
+
+  for (const role of ["operador", "empleado"]) {
+    await assert.rejects(
+      () =>
+        service.create(
+          { titulo: "Evento pasado", tipo: "reunion", fecha: "2026-10-14" },
+          { id: 10, role }
+        ),
+      (err: { statusCode?: number; message?: string }) => {
+        assert.equal(err.statusCode, 403);
+        assert.equal(
+          err.message,
+          "No tenés permisos para crear eventos en fechas anteriores a hoy."
+        );
+        return true;
+      }
+    );
+  }
+
+  assert.equal((await store.findAll()).length, 0);
+});
+
+test("operador puede crear eventos hoy, y admin y supervisor pueden crear eventos pasados", async () => {
+  const store = makeStore();
+  const service = createEventService(store, undefined, () => "2026-10-15");
+
+  const createdToday = await service.create(
+    { titulo: "Evento de hoy", tipo: "reunion", fecha: "2026-10-15" },
+    { id: 10, role: "operador" }
+  );
+  assert.equal(createdToday.fecha, "2026-10-15");
+
+  for (const role of ["admin", "supervisor"]) {
+    const createdPast = await service.create(
+      { titulo: "Evento pasado", tipo: "reunion", fecha: "2026-10-14" },
+      { id: 10, role }
+    );
+    assert.equal(createdPast.fecha, "2026-10-14");
+  }
+});
+
+test("el servicio registra creación, edición y eliminación con el usuario y el evento", async () => {
+  const store = makeStore();
+  const userStore = makeUserStore([{ id: 10, nombre: "Ana" }]);
+  const logs: Array<{
+    id: number;
+    accion: CalendarLogAction;
+    eventoTitulo: string;
+    fechaEvento: string;
+    horarioEvento: string | null;
+    detalles: string | null;
+    usuarioId: number;
+    usuarioNombre: string;
+    createdAt: Date;
+  }> = [];
+  const service = createEventService(
+    store,
+    userStore,
+    () => "2026-10-15",
+    {
+      create: async (data) => {
+        const log = { ...data, id: logs.length + 1, createdAt: new Date() };
+        logs.push(log);
+        return log;
+      },
+      findAll: async () => logs,
+    }
+  );
+
+  const created = await service.create(
+    {
+      titulo: "Reunión de equipo",
+      tipo: "reunion",
+      fecha: "2026-10-15",
+      horario: "10:00",
+    },
+    { id: 10, role: "operador" }
+  );
+  await service.update(
+    created.id,
+    { titulo: "Reunión operativa", fecha: "2026-10-16" },
+    { id: 10, role: "operador" }
+  );
+  await service.remove(created.id, { id: 10, role: "operador" });
+
+  assert.deepEqual(
+    logs.map(({ accion }) => accion),
+    ["CREACION", "EDICION", "ELIMINACION"]
+  );
+  assert.equal(logs[0].usuarioNombre, "Ana");
+  assert.equal(logs[0].usuarioId, 10);
+  assert.equal(logs[1].eventoTitulo, "Reunión operativa");
+  assert.equal(logs[1].fechaEvento, "2026-10-16");
+  assert.equal(logs[1].detalles, "Campos modificados: título, fecha");
+  assert.equal(logs[2].eventoTitulo, "Reunión operativa");
+  assert.equal(logs[2].horarioEvento, "10:00");
+  assert.equal((await service.getLogs({ id: 1, role: "supervisor" })).length, 3);
+  await assert.rejects(
+    () => service.getLogs({ id: 10, role: "operador" }),
+    (err: { statusCode?: number }) => {
+      assert.equal(err.statusCode, 403);
+      return true;
+    }
+  );
+});
+
 test("el dueño puede editar su propio evento", async () => {
   const store = makeStore([
     {
@@ -222,6 +384,7 @@ test("el dueño puede editar su propio evento", async () => {
       titulo: "Evento original",
       tipo: "reunion",
       fecha: "2026-10-15",
+      horario: null,
       descripcion: null,
       creadorId: 10,
       creador: { id: 10, nombre: "Ana" },
@@ -243,6 +406,7 @@ test("el dueño puede borrar su propio evento", async () => {
       titulo: "A borrar",
       tipo: "otro",
       fecha: "2026-10-20",
+      horario: null,
       descripcion: null,
       creadorId: 10,
       creador: { id: 10, nombre: "Ana" },
@@ -265,6 +429,7 @@ test("otro usuario recibe 403 al intentar editar un evento ajeno", async () => {
       titulo: "Evento de Ana",
       tipo: "reunion",
       fecha: "2026-10-15",
+      horario: null,
       descripcion: null,
       creadorId: 10,
       creador: { id: 10, nombre: "Ana" },
@@ -291,6 +456,7 @@ test("admin recibe 403 al intentar editar un evento ajeno", async () => {
       titulo: "Evento de Ana",
       tipo: "capacitacion",
       fecha: "2026-10-15",
+      horario: null,
       descripcion: null,
       creadorId: 10,
       creador: { id: 10, nombre: "Ana" },
@@ -318,6 +484,7 @@ test("admin recibe 403 al intentar borrar un evento ajeno", async () => {
       titulo: "Evento de Ana",
       tipo: "licencia",
       fecha: "2026-10-15",
+      horario: null,
       descripcion: null,
       creadorId: 10,
       creador: { id: 10, nombre: "Ana" },
@@ -348,6 +515,7 @@ test("esPropio es true cuando el actor es el creador", async () => {
       titulo: "Mi evento",
       tipo: "otro",
       fecha: "2026-10-15",
+      horario: null,
       descripcion: null,
       creadorId: 10,
       creador: { id: 10, nombre: "Ana" },
@@ -369,6 +537,7 @@ test("esPropio es false para un usuario distinto al creador", async () => {
       titulo: "Evento ajeno",
       tipo: "reunion",
       fecha: "2026-10-15",
+      horario: null,
       descripcion: null,
       creadorId: 10,
       creador: { id: 10, nombre: "Ana" },

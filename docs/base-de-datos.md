@@ -27,12 +27,13 @@ Las relaciones de las tareas permiten que una cuenta sea cliente o empleado de v
 | --- | --- | --- |
 | `User` — `usuarios` | `id`, `nombre`, `email`, `passwordHash`, `role`, `fechaNacimiento`, `domicilio`, `fotoPerfil`, `creadoEn` | `email` es único. No declara relaciones salientes. |
 | `Task` — `tareas` | `id`, `client`, `clientId`, `employee`, `employeeId`, `createdAt`, `dueDate`, `visitDate`, `visitTimeSlot`, `description`, `service`, `serviceDetails`, `priority`, `status` | `dueDate` (`date`) es nullable; `serviceDetails` usa `simple-json` nullable; `visitDate` (`date`) y `visitTimeSlot` (`varchar`) son nullable. `clientUser` y `employeeUser` son relaciones opcionales a `User`; ambas declaran `onDelete: SET NULL`. |
-| `Event` — `eventos` | `id`, `titulo`, `tipo`, `fecha`, `descripcion`, `creadorId`, `creadoEn`, `actualizadoEn` | Relación requerida con `User`; declara `onDelete: CASCADE`. |
+| `Event` — `eventos` | `id`, `titulo`, `tipo`, `fecha`, `horario`, `descripcion`, `creadorId`, `creadoEn`, `actualizadoEn` | `horario` es `varchar(10)` nullable. Relación requerida con `User`; declara `onDelete: CASCADE`. |
+| `CalendarLog` — `calendar_logs` | `id`, `accion`, `eventoTitulo`, `fechaEvento`, `horarioEvento`, `detalles`, `usuarioId`, `usuarioNombre`, `createdAt` | `horarioEvento` y `detalles` son nullable. `usuarioId` y `usuarioNombre` son una instantánea del actor, sin relación foránea, para conservar el historial. |
 | `Brand` — `brands` | `id`, `descripcion` | `descripcion` es única. |
 | `VehicleModel` — `vehicle_models` | `id`, `descripcion` | Relación `ManyToOne` a `Brand`, con columna `brand_id`; no declara una acción `onDelete`. |
 | `Vehicle` — `vehicles` | `id`, `patente`, `color`, `descripcion`, `estado`, `employee_id` | `patente` es única. Relación `ManyToOne` a `VehicleModel`, con columna `vehicle_model_id`, sin acción `onDelete` declarada. `employee_id` es una columna escalar nullable, no una relación TypeORM. |
 
-Los nombres de tablas, columnas y acciones salen de las entidades [`User`](../back-asiinet/src/modules/user/user.entity.ts#L4), [`Task`](../back-asiinet/src/modules/task/task.entity.ts#L11), [`Event`](../back-asiinet/src/modules/event/event.entity.ts#L12), [`Brand`](../back-asiinet/src/modules/brand/brand.entity.ts#L3), [`VehicleModel`](../back-asiinet/src/modules/vehicle-model/vehicle-model.entity.ts#L4) y [`Vehicle`](../back-asiinet/src/modules/vehicle/vehicle.entity.ts#L4). `simple-json` serializa el objeto como texto JSON y no usa JSON nativo del motor, por lo que es portable entre MySQL y MariaDB.
+Los nombres de tablas, columnas y acciones salen de las entidades [`User`](../back-asiinet/src/modules/user/user.entity.ts#L4), [`Task`](../back-asiinet/src/modules/task/task.entity.ts#L11), [`Event`](../back-asiinet/src/modules/event/event.entity.ts#L12), [`CalendarLog`](../back-asiinet/src/modules/event/calendar-log.entity.ts), [`Brand`](../back-asiinet/src/modules/brand/brand.entity.ts#L3), [`VehicleModel`](../back-asiinet/src/modules/vehicle-model/vehicle-model.entity.ts#L4) y [`Vehicle`](../back-asiinet/src/modules/vehicle/vehicle.entity.ts#L4). `simple-json` serializa el objeto como texto JSON y no usa JSON nativo del motor, por lo que es portable entre MySQL y MariaDB.
 
 ## Reglas de negocio
 
@@ -40,9 +41,9 @@ En el esquema declarado, `User.email`, `Brand.descripcion` y `Vehicle.patente` s
 
 ## Reglas de esquema
 
-`AppDataSource` en [`data-source.ts`](../back-asiinet/src/database/data-source.ts#L11) usa el driver MySQL, toma sus parámetros de `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS` y `DB_NAME`, registra las entidades y establece `synchronize: true`. TypeORM agregará `visitDate` y `visitTimeSlot` como columnas nullable en `tareas`; las filas existentes quedarán sin visita (`NULL`), sin backfill ni actualización de datos. No se encontró configuración de migraciones TypeORM en el backend. El SQL concreto, la versión del motor y el estado de una base particular no fueron verificados.
+`AppDataSource` en [`data-source.ts`](../back-asiinet/src/database/data-source.ts#L11) usa el driver MySQL, toma sus parámetros de `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS` y `DB_NAME`, registra las entidades y establece `synchronize: true`. TypeORM agregará `visitDate` y `visitTimeSlot` como columnas nullable en `tareas`; las filas existentes quedarán sin visita (`NULL`), sin backfill ni actualización de datos. La entidad `CalendarLog` declara la tabla nueva `calendar_logs`, que TypeORM sincronizará al inicializar la aplicación. No se encontró configuración de migraciones TypeORM en el backend. El SQL concreto, la versión del motor y el estado de una base particular no fueron verificados.
 
-Las acciones explícitas al borrar son `SET NULL` para las dos relaciones de tareas a usuarios y `CASCADE` para el creador de eventos. Para las relaciones de modelo a marca y vehículo a modelo, la entidad no declara una acción `onDelete`; el efecto concreto queda **No verificado**.
+Las acciones explícitas al borrar son `SET NULL` para las dos relaciones de tareas a usuarios y `CASCADE` para el creador de eventos. Los logs de calendario no tienen relación foránea al usuario ni al evento: guardan los datos necesarios como instantánea y sobreviven a la eliminación o edición posterior de esas entidades. Para las relaciones de modelo a marca y vehículo a modelo, la entidad no declara una acción `onDelete`; el efecto concreto queda **No verificado**.
 
 ## Seeders de desarrollo
 
@@ -65,6 +66,7 @@ No se consultó ni modificó una base de datos. El esquema existente, los datos,
 - `back-asiinet/src/modules/user/user.entity.ts`
 - `back-asiinet/src/modules/task/task.entity.ts`
 - `back-asiinet/src/modules/event/event.entity.ts`
+- `back-asiinet/src/modules/event/calendar-log.entity.ts`
 - `back-asiinet/src/modules/brand/brand.entity.ts`
 - `back-asiinet/src/modules/vehicle-model/vehicle-model.entity.ts`
 - `back-asiinet/src/modules/vehicle/vehicle.entity.ts`

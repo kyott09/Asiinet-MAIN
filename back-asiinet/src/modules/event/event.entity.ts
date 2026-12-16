@@ -23,6 +23,9 @@ export class Event {
   @Column({ type: "date" })
   fecha!: string;
 
+  @Column({ type: "varchar", length: 10, nullable: true })
+  horario!: string | null;
+
   @Column({ type: "varchar", length: 500, nullable: true })
   descripcion!: string | null;
 

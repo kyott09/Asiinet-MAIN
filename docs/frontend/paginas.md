@@ -17,7 +17,8 @@ Resume el contenido, acceso, llamadas de red y estados visibles de cada página 
 | Compatibilidad (`/home`) | Redirección | Redirige a `/panel`. | Ninguno | Mantiene enlaces antiguos al panel interno. |
 | Gallery (`/galeria`) | Redirección | Redirige a `/`; la galería es parte de Home pública. | Ninguno | El carrusel usa navegación local. |
 | Tareas (`/tareas`) | Cualquier sesión local | Solicitudes o tareas, búsqueda/filtro y formularios según rol; `dueDate` es opcional para admin/supervisor al crear/editar y operador al actualizar, y se muestra `Sin fecha`; cliente elige visita opcional al crear; admin/supervisor gestionan fecha y franja en cualquier estado; todas las vistas muestran la visita programada o `A coordinar`. La tabla y las tarjetas abren una ficha modal compacta con el número de solicitud, servicio y su desglose específico. El listado pagina en servidor y conserva página, tamaño y filtros en la URL. | `GET /api/tasks?page=&pageSize=&q=&status=`; `GET /api/users/assignables` para admin y supervisor; `POST`, `PUT` y `DELETE` `/api/tasks/:id` según acción. | Carga, vacío, error, aviso de éxito, guardado/borrado, diálogo de detalles, confirmación de eliminación, filtros y rango/paginación accesibles. Un 401 elimina `user` de `sessionStorage` y navega a login. |
-| Calendar (`/calendario`) | Admin, supervisor u operador según `allowedRoles` | Calendario mensual, leyenda, eventos y diálogo para ver/crear/editar/eliminar. | `GET /api/events?month=YYYY-MM`, `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Carga, error con reintento, calendario sin/eventos, diálogo, error de operación y aviso de éxito. |
+| Calendar (`/calendario`) | Admin, supervisor u operador según `allowedRoles` | Calendario mensual, leyenda, eventos con horario opcional y diálogo para ver/crear/editar/eliminar. Admin y supervisor tienen acceso al registro de actividad. | `GET /api/events?month=YYYY-MM`, `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id` | Carga, error con reintento, calendario sin/eventos, diálogo, error de operación y aviso de éxito. |
+| CalendarLogs (`/calendario/logs`) | Admin o supervisor | Tabla de acciones de calendario con usuario, acción, evento, fecha y hora del registro. | `GET /api/events/logs` | Carga, error de API y estado vacío. |
 | Vehículos (`/vehiculos`) | Admin, supervisor u operador según `allowedRoles` | Pestañas de vehículos, modelos y marcas; cada listado pagina de forma independiente y admite filtros/búsqueda; operadores tienen lectura y admin/supervisor escritura. | `GET`, `POST`, `PUT`, `DELETE` de `/api/vehicles`, `/api/vehicle-models` y `/api/brands` | Carga, error, listas vacías, filtros de marca/modelo y búsqueda, paginación que vuelve a la primera página al cambiar filtros, formularios, confirmación y avisos. |
 | NotFound (`*`) | Pública; ruta comodín | Mensaje 404, logo y enlace a login. | Ninguno | Vista 404 estática. |
 
@@ -35,6 +36,7 @@ Usuarios muestra 10 cuentas por página y aplica la búsqueda por nombre/correo 
 
 - **Tareas y permiso de eliminar:** `Tareas.jsx` calcula `canDeleteTask` excluyendo clientes y empleados, por lo que el botón de eliminar también se muestra a supervisores. El backend protege `DELETE /api/tasks/:id` con `tasks:delete`, permiso que en la matriz actual corresponde a admin. Esta es una discrepancia observada entre la presentación de la acción y la autorización del endpoint.
 - **Calendar:** la ruta limita roles en el cliente; además, las operaciones de eventos requieren permisos del backend y las mutaciones tienen regla de creador. La interfaz distingue errores de carga y mensajes de operación.
+- **CalendarLogs:** el registro está protegido en el frontend y el backend para admin y supervisor; el backend ordena por fecha de creación descendente.
 - **Users:** los formularios usan los endpoints administrativos de usuarios; el backend es quien aplica `users:write` y sus validaciones.
 - Los datos de Home y las fotos de la galería son locales y apuntan a archivos empaquetados; no solicitan esos contenidos al API.
 
@@ -71,6 +73,8 @@ Las listas y formularios muestran estados explícitos, pero el tratamiento de 40
 - `shared/taskServiceDetails.js`
 - `shared/taskVisitSlots.js`
 - `front-asiinet/asiinet/src/pages/Calendar.jsx`
+- `front-asiinet/asiinet/src/pages/CalendarLogs.jsx`
+- `front-asiinet/asiinet/src/pages/CalendarLogs.css`
 - `front-asiinet/asiinet/src/pages/NotFound.jsx`
 - `front-asiinet/asiinet/src/services/calendarService.js`
 - `back-asiinet/src/middlewares/auth.ts`

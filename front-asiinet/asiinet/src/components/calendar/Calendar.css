@@ -7,7 +7,42 @@
 }
 
 .calendar-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 16px;
+}
+
+.calendar-page-header h1 {
+  margin-bottom: 0;
+}
+
+.calendar-logs-link {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #a5350f;
+  border-radius: 8px;
+  background: #a5350f;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.calendar-logs-link:hover {
+  background: #84290b;
+  color: #ffffff;
+}
+
+.calendar-logs-link:focus-visible {
+  outline: 2px solid #f65c17;
+  outline-offset: 3px;
 }
 
 .calendar-page-subtitle {
@@ -283,6 +318,11 @@
   color: #1e293b;
 }
 
+.calendar-event-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
 /* --- Modal y Overlay --- */
 .calendar-modal-overlay {
   position: fixed;
@@ -456,6 +496,17 @@
   font-size: 1rem;
   font-weight: 600;
   color: #0f172a;
+}
+
+.calendar-event-card-time {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .calendar-event-card-desc {
@@ -719,6 +770,11 @@
 
 /* Responsividad */
 @media (max-width: 768px) {
+  .calendar-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .calendar-container {
     padding: 12px;
   }

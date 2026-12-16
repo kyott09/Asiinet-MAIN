@@ -6,17 +6,19 @@ function CalendarEventModal({
   dateStr,
   events = [],
   initialMode = "list", // "list" | "create"
+  canCreateEvent = true,
   onClose,
   onSave,
   onDelete,
 }) {
-  const [mode, setMode] = useState(
-    events.length === 0 ? "create" : initialMode
+  const [mode, setMode] = useState(() =>
+    events.length === 0 ? (canCreateEvent ? "create" : "list") : initialMode
   );
   const [editingEvent, setEditingEvent] = useState(null);
   const [deletingEvent, setDeletingEvent] = useState(null);
   const [titulo, setTitulo] = useState("");
   const [tipo, setTipo] = useState("reunion");
+  const [horario, setHorario] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -55,8 +57,14 @@ function CalendarEventModal({
   }, [mode]);
 
   const handleStartCreate = () => {
+    if (!canCreateEvent) {
+      setErrorMsg("No tenés permisos para crear eventos en fechas anteriores a hoy.");
+      return;
+    }
+
     setTitulo("");
     setTipo("reunion");
+    setHorario("");
     setDescripcion("");
     setErrorMsg("");
     setEditingEvent(null);
@@ -68,6 +76,7 @@ function CalendarEventModal({
     setEditingEvent(event);
     setTitulo(event.titulo || event.title || "");
     setTipo(event.tipo || event.type || "reunion");
+    setHorario(event.horario || "");
     setDescripcion(event.descripcion || "");
     setErrorMsg("");
     setMode("edit");
@@ -91,6 +100,11 @@ function CalendarEventModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (mode === "create" && !canCreateEvent) {
+      setErrorMsg("No tenés permisos para crear eventos en fechas anteriores a hoy.");
+      return;
+    }
+
     const cleanTitle = titulo.trim();
     if (!cleanTitle) {
       setErrorMsg("El título del evento es obligatorio.");
@@ -113,6 +127,7 @@ function CalendarEventModal({
         titulo: cleanTitle,
         tipo,
         fecha: dateStr,
+        horario: horario || null,
         descripcion: descripcion.trim() || null,
       };
 
@@ -243,6 +258,13 @@ function CalendarEventModal({
                       {event.titulo || event.title}
                     </h3>
 
+                    {event.horario && (
+                      <p className="calendar-event-card-time">
+                        <i className="fa-solid fa-clock" aria-hidden="true"></i>
+                        <span>{event.horario}</span>
+                      </p>
+                    )}
+
                     {event.descripcion && (
                       <p className="calendar-event-card-desc">
                         {event.descripcion}
@@ -261,13 +283,19 @@ function CalendarEventModal({
             </div>
 
             <div className="calendar-modal-list-actions">
-              <button
-                className="calendar-btn calendar-btn-primary"
-                type="button"
-                onClick={handleStartCreate}
-              >
-                <i className="fa-solid fa-plus" aria-hidden="true"></i> Nuevo evento
-              </button>
+              {canCreateEvent ? (
+                <button
+                  className="calendar-btn calendar-btn-primary"
+                  type="button"
+                  onClick={handleStartCreate}
+                >
+                  <i className="fa-solid fa-plus" aria-hidden="true"></i> Nuevo evento
+                </button>
+              ) : (
+                <p className="calendar-field-hint" role="note">
+                  No se pueden registrar eventos en días pasados.
+                </p>
+              )}
               <button
                 className="calendar-btn calendar-btn-secondary"
                 type="button"
@@ -334,6 +362,17 @@ function CalendarEventModal({
               <p className="calendar-field-hint">
                 El color está predeterminado por el tipo de evento elegido.
               </p>
+            </div>
+
+            <div className="calendar-form-group">
+              <label htmlFor="event-horario">Horario (opcional)</label>
+              <input
+                id="event-horario"
+                type="time"
+                value={horario}
+                onChange={(e) => setHorario(e.target.value)}
+                disabled={submitting}
+              />
             </div>
 
             <div className="calendar-form-group">

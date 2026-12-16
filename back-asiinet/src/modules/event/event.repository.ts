@@ -1,7 +1,8 @@
 import { AppDataSource } from "../../database/data-source.js";
+import type { EntityManager } from "typeorm";
+import { createCalendarLogRepository } from "./calendar-log.repository.js";
+import type { ICalendarLogRepository } from "./calendar-log.repository.js";
 import { Event } from "./event.entity.js";
-
-const repo = () => AppDataSource.getRepository(Event);
 
 export interface IEventRepository {
   findAll: () => Promise<Event[]>;
@@ -11,26 +12,47 @@ export interface IEventRepository {
   remove: (event: Event) => Promise<void>;
 }
 
-export const eventRepository: IEventRepository = {
-  findAll: async () =>
-    repo().find({
-      relations: { creador: true },
-      order: { fecha: "ASC", id: "ASC" },
-    }),
+export const createEventRepository = (
+  manager: EntityManager = AppDataSource.manager
+): IEventRepository => {
+  const repo = () => manager.getRepository(Event);
 
-  findById: async (id: number) =>
-    repo().findOne({
-      where: { id },
-      relations: { creador: true },
-    }),
+  return {
+    findAll: async () =>
+      repo().find({
+        relations: { creador: true },
+        order: { fecha: "ASC", id: "ASC" },
+      }),
 
-  create: async (data: Partial<Event>) =>
-    repo().save(repo().create(data)),
+    findById: async (id: number) =>
+      repo().findOne({
+        where: { id },
+        relations: { creador: true },
+      }),
 
-  save: async (event: Event) =>
-    repo().save(event),
+    create: async (data: Partial<Event>) =>
+      repo().save(repo().create(data)),
 
-  remove: async (event: Event) => {
-    await repo().remove(event);
-  },
+    save: async (event: Event) =>
+      repo().save(event),
+
+    remove: async (event: Event) => {
+      await repo().remove(event);
+    },
+  };
 };
+
+export const eventRepository = createEventRepository();
+
+export const runEventAuditTransaction = <T>(
+  operation: (
+    events: IEventRepository,
+    logs: ICalendarLogRepository
+  ) => Promise<T>
+) =>
+  AppDataSource.transaction((manager) =>
+    operation(
+      createEventRepository(manager),
+      createCalendarLogRepository(manager)
+    )
+  );

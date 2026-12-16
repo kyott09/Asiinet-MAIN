@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import AccountActions from "../components/dashboard/AccountActions";
 import DashboardSidebar from "../components/dashboard/DashboardSidebar";
 import CalendarHeader from "../components/calendar/CalendarHeader";
@@ -8,6 +9,26 @@ import { calendarService } from "../services/calendarService";
 import { EVENT_TYPE_LIST } from "../constants/calendarTypes";
 import "../components/calendar/Calendar.css";
 import "./Calendar.css";
+
+function getUserSession() {
+  try {
+    const raw = sessionStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function getTodayInBuenosAires() {
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const parts = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 
 function Calendar() {
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -23,6 +44,12 @@ function Calendar() {
   const currentYear = currentDate.getFullYear();
   const currentMonthNum = currentDate.getMonth() + 1;
   const currentMonthStr = `${currentYear}-${String(currentMonthNum).padStart(2, "0")}`;
+  const userRole = String(getUserSession()?.role ?? "").trim().toLowerCase();
+  const isOperator = userRole === "operador" || userRole === "empleado";
+  const canViewCalendarLogs =
+    userRole === "admin" || userRole === "supervisor";
+  const canCreateEvent =
+    !isOperator || selectedDateStr >= getTodayInBuenosAires();
 
   const refreshEvents = useCallback(() => {
     setRefreshTrigger((prev) => prev + 1);
@@ -137,6 +164,12 @@ function Calendar() {
               Planificación y eventos internos del equipo operativo
             </p>
           </div>
+          {canViewCalendarLogs && (
+            <Link className="calendar-logs-link" to="/calendario/logs">
+              <i className="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+              <span>Registro de actividad</span>
+            </Link>
+          )}
         </div>
 
         {/* Leyenda de tipos */}
@@ -198,6 +231,7 @@ function Calendar() {
             dateStr={selectedDateStr}
             events={selectedDayEvents}
             initialMode={modalInitialMode}
+            canCreateEvent={canCreateEvent}
             onClose={handleCloseModal}
             onSave={handleSaveEvent}
             onDelete={handleDeleteEvent}

@@ -34,6 +34,8 @@ export const calendarService = {
     return request(query, { method: "GET" });
   },
 
+  getLogs: async () => request("/logs", { method: "GET" }),
+
   createEvent: async (eventData) => {
     return request("", {
       method: "POST",

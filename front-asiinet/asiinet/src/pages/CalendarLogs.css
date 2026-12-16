@@ -1,0 +1,169 @@
+.calendar-logs-page {
+  display: grid;
+  align-content: start;
+  width: min(100%, 1240px);
+  gap: var(--space-6);
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-8);
+  color: var(--graphite);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-logs-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.calendar-logs-header h1 {
+  margin: 0;
+}
+
+.calendar-logs-header p {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.calendar-logs-back {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--graphite);
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.calendar-logs-back:hover {
+  border-color: var(--orange-dark);
+  background: var(--surface-soft);
+  color: var(--orange-dark);
+}
+
+.calendar-logs-table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.calendar-logs-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.calendar-logs-table th,
+.calendar-logs-table td {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.calendar-logs-table th {
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.calendar-logs-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.calendar-logs-table tbody tr:hover {
+  background: rgba(245, 247, 244, 0.72);
+}
+
+.calendar-logs-date {
+  min-width: 190px;
+  white-space: nowrap;
+}
+
+.calendar-logs-event {
+  min-width: 220px;
+}
+
+.calendar-logs-event strong,
+.calendar-logs-event small,
+.calendar-logs-event-time {
+  display: block;
+}
+
+.calendar-logs-event small,
+.calendar-logs-event-time {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.calendar-log-badge {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.calendar-log-creacion {
+  border-color: #b7ddc5;
+  background: #e8f5ec;
+  color: #1d6539;
+}
+
+.calendar-log-edicion {
+  border-color: #f0d29a;
+  background: #fff4dc;
+  color: #80530a;
+}
+
+.calendar-log-eliminacion {
+  border-color: #e8b8b2;
+  background: #fae9e7;
+  color: #8c3027;
+}
+
+.calendar-logs-message {
+  padding: var(--space-8) !important;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.calendar-logs-alert {
+  padding: var(--space-4);
+  border-left: 3px solid var(--orange-dark);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--graphite);
+}
+
+@media (max-width: 760px) {
+  .calendar-logs-page {
+    gap: var(--space-4);
+  }
+
+  .calendar-logs-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .calendar-logs-table {
+    min-width: 820px;
+  }
+}

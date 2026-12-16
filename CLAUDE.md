@@ -179,8 +179,8 @@ Todas las rutas, salvo que se indique, están bajo `/api`. Las rutas de usuarios
 | `PUT /tasks/:id` | Sí + `tasks:update` + acceso a esa tarea | Actualiza campos permitidos según rol; admin/supervisor pueden conservar, quitar o reprogramar la visita en cualquier estado; devuelve `{ task }`. |
 | `DELETE /tasks/:id` | Sí + `tasks:delete` + acceso | Elimina y devuelve `{ message: "Tarea eliminada" }`. |
 | `GET /events` | Sí + `calendar:read` | Devuelve eventos filtrados opcionalmente por `?month=YYYY-MM`, con indicador `esPropio`. Lectura para `admin`, `supervisor`, `operador`. |
-| `POST /events` | Sí + `calendar:write` | Crea evento con `{ titulo, tipo, fecha, descripcion? }` asignando el usuario creador del JWT. Tipos fijos: `reunion`, `cumpleanos`, `capacitacion`, `licencia`, `otro`. |
-| `PUT /events/:id` | Sí + `calendar:write` | Actualiza un evento existente. Solo el usuario creador puede modificarlo (403 para ajenos, incluidos admins). |
+| `POST /events` | Sí + `calendar:write` | Crea evento con `{ titulo, tipo, fecha, horario?, descripcion? }` asignando el usuario creador del JWT. `horario` es nullable y admite hasta 10 caracteres. Tipos fijos: `reunion`, `cumpleanos`, `capacitacion`, `licencia`, `otro`. |
+| `PUT /events/:id` | Sí + `calendar:write` | Actualiza un evento existente, incluido su `horario` opcional (enviar `null` lo limpia). Solo el usuario creador puede modificarlo (403 para ajenos, incluidos admins). |
 | `DELETE /events/:id` | Sí + `calendar:write` | Elimina un evento existente. Solo el usuario creador puede eliminarlo (403 para ajenos, incluidos admins). |
 | `GET /brands`, `GET /brands/:id` | Sí + `vehicles:read` | Lista o consulta marcas. |
 | `POST`, `PUT`, `DELETE` en `/brands` y `/brands/:id` | Sí + `vehicles:write` | Administra marcas; los borrados con modelos asociados devuelven 409. |
@@ -252,7 +252,7 @@ Las validaciones por rol difieren: todos los cuerpos se validan con schemas Zod 
 
 Entidad `User` en tabla `usuarios`: `id`, `nombre`, `email` único, `passwordHash`, `role`, `fechaNacimiento`, `domicilio`, `fotoPerfil` y `creadoEn`. Las contraseñas se guardan con bcrypt; nunca serializar `passwordHash` en respuestas. El perfil permite almacenar una imagen como Data URL en `fotoPerfil`; considerar tamaño/base de datos antes de cambiar este comportamiento.
 
-Entidad `Event` en tabla `eventos`: `id`, `titulo`, `tipo`, `fecha`, `descripcion`, `creadorId` con relación ManyToOne a `User` (`onDelete: CASCADE`), `creadoEn` y `actualizadoEn`. Al eliminar un usuario, sus eventos se eliminan en cascada.
+Entidad `Event` en tabla `eventos`: `id`, `titulo`, `tipo`, `fecha`, `horario` (`varchar(10)`, nullable), `descripcion`, `creadorId` con relación ManyToOne a `User` (`onDelete: CASCADE`), `creadoEn` y `actualizadoEn`. Al eliminar un usuario, sus eventos se eliminan en cascada.
 
 ## Límites funcionales: no presentar como implementado
 
