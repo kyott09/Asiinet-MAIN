@@ -28,11 +28,6 @@ function DashboardSidebar() {
     ...(canAccessVehicles ? [{ label: "Vehículos", icon: "fa-truck", href: "/vehiculos" }] : []),
     ...(isAdmin ? [{ label: "Usuarios", icon: "fa-users", href: "/users" }] : []),
   ];
-  const upcomingLinks = [
-    { label: "Empleados", icon: "fa-people-group" },
-    { label: "Roles", icon: "fa-user-shield" },
-    { label: "Documentación", icon: "fa-file-lines" },
-  ];
 
   useEffect(() => {
     if (!isMobileMenuOpen) return undefined;
@@ -86,15 +81,6 @@ function DashboardSidebar() {
             <i className={`fa-solid ${item.icon}`} aria-hidden="true"></i>
             <span>{item.label}</span>
           </NavLink>
-        ))}
-
-        <p className="sidebar-caption sidebar-caption-upcoming">Próximamente</p>
-        {upcomingLinks.map((item) => (
-          <span className="sidebar-link sidebar-link-disabled" aria-disabled="true" key={item.label}>
-            <i className={`fa-solid ${item.icon}`} aria-hidden="true"></i>
-            <span>{item.label}</span>
-            <small>Próximamente</small>
-          </span>
         ))}
       </nav>
 
