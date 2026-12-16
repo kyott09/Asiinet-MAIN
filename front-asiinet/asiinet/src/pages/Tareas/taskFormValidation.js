@@ -1,4 +1,6 @@
 import { validateTaskServiceDetails } from "../../../../../shared/taskServiceDetails.js";
+import { validateTaskServiceAddress } from "../../../../../shared/taskServiceAddress.js";
+import { isInactiveTaskRequestStatus } from "../../../../../shared/taskRequestStatus.js";
 
 export function validateTaskForm({
   form,
@@ -10,9 +12,11 @@ export function validateTaskForm({
   today,
   canWriteVisit,
   canWriteDetails,
+  canWriteAddress,
 }) {
   const fieldErrors = {};
   const serviceDetailsErrors = {};
+  const serviceAddressErrors = {};
   const task = editingId === null
     ? null
     : tasks.find((item) => item.id === editingId);
@@ -56,9 +60,7 @@ export function validateTaskForm({
     const hasOpenRequestByService = tasks.some((item) => (
       Number(item.clientId) === Number(userId)
       && item.service === form.service
-      && !["terminada", "finalizada", "finalizado"].includes(
-        String(item.status ?? "").trim().toLowerCase()
-      )
+      && !isInactiveTaskRequestStatus(item.status)
     ));
 
     if (hasOpenRequestByService) {
@@ -73,5 +75,12 @@ export function validateTaskForm({
     );
   }
 
-  return { fieldErrors, serviceDetailsErrors };
+  if (
+    canWriteAddress
+    && (editingId === null || form.serviceAddress?.tipoDomicilio)
+  ) {
+    Object.assign(serviceAddressErrors, validateTaskServiceAddress(form.serviceAddress));
+  }
+
+  return { fieldErrors, serviceDetailsErrors, serviceAddressErrors };
 }

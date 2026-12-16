@@ -5,22 +5,8 @@ import * as taskRepository from "./task.repository.js";
 import type { TaskPageFilters } from "./task.repository.js";
 import type { Task } from "./task.entity.js";
 import type { TaskInput } from "./task.controller.js";
-
-const INACTIVE_REQUEST_STATUSES = new Set([
-  "terminada",
-  "finalizada",
-  "finalizado",
-  "completada",
-  "completado",
-  "cancelada",
-  "cancelado",
-]);
+import { isInactiveTaskRequestStatus } from "../../../../shared/taskRequestStatus.js";
 const CANCELLABLE_STATUSES = new Set(["pendiente", "vista", "solicitada", "a coordinar"]);
-
-const isInactiveRequestStatus = (status?: string | null) => {
-  if (!status) return false;
-  return INACTIVE_REQUEST_STATUSES.has(status.trim().toLowerCase());
-};
 
 const today = () => {
   const dateParts = new Intl.DateTimeFormat("en-CA", {
@@ -59,6 +45,7 @@ const serializeTask = (task: Task) => ({
   priority: task.priority ?? "",
   status: task.status,
   serviceDetails: task.serviceDetails ?? null,
+  serviceAddress: task.serviceAddress ?? null,
   visitDate: task.visitDate ? formatVisitDate(task.visitDate) : null,
   visitTimeSlot: task.visitTimeSlot ?? null,
 });
@@ -150,7 +137,7 @@ const hasActiveServiceRequest = async (clientId: number, service: string, exclud
     if (task.clientId !== clientId) return false;
     if (excludeId && task.id === excludeId) return false;
     if (task.service !== service) return false;
-    return !isInactiveRequestStatus(task.status);
+    return !isInactiveTaskRequestStatus(task.status);
   });
 };
 
@@ -179,6 +166,9 @@ const create = async (
 
   const role = normalizeRole(actor?.role);
   const clientId = role === "cliente" ? actor!.id : input.clientId;
+  if (!clientId) {
+    throw AppError.badRequest("Selecciona un cliente registrado con rol cliente.");
+  }
   if (input.visitDate && input.visitDate < todayProvider()) {
     throw AppError.badRequest("La fecha de visita no puede ser anterior a hoy.");
   }
@@ -211,6 +201,7 @@ const create = async (
       employeeUser: null,
       status: input.status ?? "Vista",
       serviceDetails: input.serviceDetails ?? null,
+      serviceAddress: input.serviceAddress,
       visitDate: input.visitDate ?? null,
       visitTimeSlot: input.visitTimeSlot ?? null,
     });
@@ -241,6 +232,7 @@ const create = async (
     clientUser: client,
     employeeUser: employee,
     serviceDetails: role === "operador" ? null : input.serviceDetails ?? null,
+    serviceAddress: input.serviceAddress,
     visitDate: role === "operador" ? null : input.visitDate ?? null,
     visitTimeSlot: role === "operador" ? null : input.visitTimeSlot ?? null,
   });

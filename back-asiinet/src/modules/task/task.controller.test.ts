@@ -8,6 +8,11 @@ import { getBuenosAiresDateOffset } from "./task.test-helpers.js";
 
 const futureDueDate = getBuenosAiresDateOffset(30);
 const futureVisitDate = getBuenosAiresDateOffset(1);
+const serviceAddress = {
+  tipoDomicilio: "casa" as const,
+  calle: "San Martín",
+  numeroCasa: "140",
+};
 
 const installationDetails = {
   equipment: [
@@ -15,7 +20,6 @@ const installationDetails = {
     { type: "router", quantity: 1 },
   ],
   speed: "300",
-  propertyType: "casa",
 };
 
 const validServiceDetails = {
@@ -34,11 +38,12 @@ const validServiceDetails = {
   },
 };
 
-test("cliente can create a request with only service and description", () => {
+test("cliente crea una solicitud con dirección obligatoria", () => {
   const payload = parseTaskCreateInput(
     {
       service: "Instalación",
       description: "Necesito internet en casa",
+      serviceAddress,
     },
     "cliente"
   ) as TaskInput;
@@ -52,6 +57,44 @@ test("cliente can create a request with only service and description", () => {
   assert.equal("employeeId" in payload, false);
   assert.equal(payload.visitDate, null);
   assert.equal(payload.visitTimeSlot, null);
+  assert.deepEqual(payload.serviceAddress, serviceAddress);
+});
+
+test("direccion del servicio valida los campos requeridos por tipo de domicilio", () => {
+  const validAddresses = [
+    { tipoDomicilio: "casa", calle: "San Martín" },
+    { tipoDomicilio: "departamento", calle: "San Martín", numeroPiso: "3 B" },
+    { tipoDomicilio: "comercio", calle: "San Martín", numeroPiso: "Local 2" },
+    { tipoDomicilio: "otro", calle: "San Martín", informacionExtra: "Quinta al fondo" },
+  ];
+
+  for (const address of validAddresses) {
+    const parsed = parseTaskCreateInput({
+      service: "Instalación",
+      description: "Solicitud",
+      serviceAddress: address,
+    }, "cliente");
+    assert.deepEqual(parsed.serviceAddress, address);
+  }
+
+  const invalidAddresses = [
+    { tipoDomicilio: "casa", calle: " " },
+    { tipoDomicilio: "departamento", calle: "San Martín" },
+    { tipoDomicilio: "otro", calle: "San Martín" },
+    { tipoDomicilio: "local", calle: "San Martín" },
+    { tipoDomicilio: "casa", calle: "San Martín", campoExtra: "no permitido" },
+  ];
+  for (const address of invalidAddresses) {
+    assert.throws(() => parseTaskCreateInput({
+      service: "Instalación",
+      description: "Solicitud",
+      serviceAddress: address,
+    }, "cliente"), { code: "BAD_REQUEST" });
+  }
+  assert.throws(() => parseTaskCreateInput({
+    service: "Instalación",
+    description: "Solicitud",
+  }, "cliente"), { code: "BAD_REQUEST" });
 });
 
 test("cliente puede crear con cada franja compartida o sin visita", () => {
@@ -60,6 +103,7 @@ test("cliente puede crear con cada franja compartida o sin visita", () => {
     const payload = parseTaskCreateInput({
       service: "Instalación",
       description: "Solicitud del cliente",
+      serviceAddress,
       visitDate: date,
       visitTimeSlot: value,
     }, "cliente") as TaskInput;
@@ -71,6 +115,7 @@ test("cliente puede crear con cada franja compartida o sin visita", () => {
   const withoutVisit = parseTaskCreateInput({
     service: "Instalación",
     description: "Solicitud sin coordinar",
+    serviceAddress,
   }, "cliente") as TaskInput;
   assert.equal(withoutVisit.visitDate, null);
   assert.equal(withoutVisit.visitTimeSlot, null);
@@ -85,6 +130,7 @@ test("cliente no puede crear una visita con una sola clave", () => {
       () => parseTaskCreateInput({
         service: "Instalación",
         description: "Solicitud incompleta",
+        serviceAddress,
         ...visitFields,
       }, "cliente"),
       { code: "BAD_REQUEST" }
@@ -98,6 +144,7 @@ test("cliente puede crear con detalles válidos del servicio de instalación", (
       service: "Instalación",
       description: "Necesito internet en casa",
       serviceDetails: installationDetails,
+      serviceAddress,
     },
     "cliente"
   );
@@ -116,6 +163,7 @@ test("administración puede crear con detalles válidos del servicio seleccionad
       priority: "Media",
       status: "Vista",
       serviceDetails: installationDetails,
+      serviceAddress,
     },
     "admin"
   );
@@ -131,6 +179,7 @@ test("admin y supervisor aceptan dueDate ausente, nulo o vacío al crear sin asi
     service: "Instalación",
     priority: "Media",
     status: "Vista",
+    serviceAddress,
   };
 
   for (const role of ["admin", "supervisor"]) {
@@ -161,6 +210,7 @@ test("admin y supervisor pueden crear una visita con fecha y franja compartida",
       status: "Vista",
       visitDate: futureVisitDate,
       visitTimeSlot: "noche",
+      serviceAddress,
     }, role) as TaskInput;
 
     assert.equal(payload.visitDate, futureVisitDate);
@@ -213,6 +263,7 @@ test("los payloads de frontend mantienen las claves por rol y permiten crear o e
     priority: "Media",
     status: "Terminada",
     serviceDetails: null,
+    serviceAddress,
     visitDate: "",
     visitTimeSlot: "",
   };
@@ -358,7 +409,7 @@ test("el PUT administrativo sigue rechazando estados heredados cancelada y cance
 test("cada servicio acepta solo su variante de detalles", () => {
   for (const [service, serviceDetails] of Object.entries(validServiceDetails)) {
     const payload = parseTaskCreateInput(
-      { service, description: "Solicitud de prueba", serviceDetails },
+      { service, description: "Solicitud de prueba", serviceDetails, serviceAddress },
       "cliente"
     );
     assert.deepEqual(payload.serviceDetails, serviceDetails, service);
@@ -372,6 +423,7 @@ test("rechaza detalles de servicio incompatibles con el discriminante", () => {
         service: "Reconexión",
         description: "Reconexión solicitada",
         serviceDetails: installationDetails,
+        serviceAddress,
       },
       "cliente"
     ),
@@ -382,7 +434,7 @@ test("rechaza detalles de servicio incompatibles con el discriminante", () => {
 test("rechaza detalles inválidos, valores fuera de opciones y campos internos extra", () => {
   const invalidByService = [
     ["Instalación", { ...installationDetails, speed: "9999" }],
-    ["Instalación", { ...installationDetails, propertyType: "hotel" }],
+    ["Instalación", { ...installationDetails, residentialType: "hotel" }],
     ["Instalación", { ...installationDetails, equipment: [{ type: "modem", quantity: 0 }] }],
     ["Instalación", { ...installationDetails, equipment: [{ type: "modem", quantity: 1, extra: true }] }],
     ["Reconexión", { ...validServiceDetails["Reconexión"], reason: "inventado" }],
@@ -392,7 +444,9 @@ test("rechaza detalles inválidos, valores fuera de opciones y campos internos e
 
   for (const [service, serviceDetails] of invalidByService) {
     assert.throws(
-      () => parseTaskCreateInput({ service, description: "Solicitud inválida", serviceDetails }, "cliente"),
+      () => parseTaskCreateInput({
+        service, description: "Solicitud inválida", serviceDetails, serviceAddress,
+      }, "cliente"),
       { code: "BAD_REQUEST" },
       service
     );
@@ -418,9 +472,9 @@ test("rechaza campos extra en creación de tareas por rol", () => {
   }
 });
 
-test("los payloads antiguos sin detalles siguen siendo válidos y se normalizan a null", () => {
+test("las solicitudes sin detalles de servicio siguen siendo válidas", () => {
   const clientPayload = parseTaskCreateInput(
-    { service: "Instalación", description: "Solicitud anterior" },
+    { service: "Instalación", description: "Solicitud anterior", serviceAddress },
     "cliente"
   );
   const adminPayload = parseTaskCreateInput(
@@ -432,6 +486,7 @@ test("los payloads antiguos sin detalles siguen siendo válidos y se normalizan 
       service: "Instalación",
       priority: "Baja",
       status: "Vista",
+      serviceAddress,
     },
     "admin"
   );
@@ -446,6 +501,7 @@ test("serviceDetails null se acepta para tareas antiguas", () => {
       service: "Instalación",
       description: "Solicitud antigua",
       serviceDetails: null,
+      serviceAddress,
     },
     "cliente"
   );
@@ -472,6 +528,7 @@ test("cliente y operador no pueden actualizar serviceDetails", () => {
       priority: "Baja",
       status: "Vista",
       serviceDetails: installationDetails,
+      serviceAddress,
     }, "admin"),
     { code: "BAD_REQUEST" }
   );
@@ -486,6 +543,7 @@ test("operador no puede crear o editar detalles específicos a través de sus pa
       description: "Tarea",
       service: "Instalación",
       serviceDetails: installationDetails,
+      serviceAddress,
     }, "operador"),
     { code: "BAD_REQUEST" }
   );
@@ -520,6 +578,7 @@ test("los payloads reales de TaskForm usan una lista explícita de claves por ro
     priority: "Media",
     status: "Vista",
     serviceDetails: installationDetails,
+    serviceAddress,
     visitDate: "2026-10-31",
     visitTimeSlot: "manana",
     accidentalField: "no enviar",
@@ -535,13 +594,13 @@ test("los payloads reales de TaskForm usan una lista explícita de claves por ro
     throw new Error("Payload inesperado para el rol seleccionado");
   }
   assert.deepEqual(Object.keys(clientCreate).sort(), [
-    "description", "service", "serviceDetails", "visitDate", "visitTimeSlot",
+    "description", "service", "serviceAddress", "serviceDetails", "visitDate", "visitTimeSlot",
   ]);
   assert.equal(clientCreate.visitDate, form.visitDate);
   assert.equal(clientCreate.visitTimeSlot, form.visitTimeSlot);
   assert.deepEqual(Object.keys(clientUpdate), ["description"]);
   assert.deepEqual(Object.keys(adminCreate).sort(), [
-    "clientId", "description", "dueDate", "employeeId", "priority", "service", "serviceDetails", "status", "visitDate", "visitTimeSlot",
+    "clientId", "description", "dueDate", "employeeId", "priority", "service", "serviceAddress", "serviceDetails", "status", "visitDate", "visitTimeSlot",
   ]);
   assert.deepEqual(Object.keys(supervisorUpdate).sort(), Object.keys(adminCreate).sort());
 

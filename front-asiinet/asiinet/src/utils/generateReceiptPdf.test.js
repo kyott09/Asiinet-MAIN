@@ -25,12 +25,18 @@ test("genera y descarga un PDF con el nombre de la solicitud", async () => {
     serviceDetails: {
       equipment: [{ type: "modem", quantity: 1 }],
       speed: "300",
-      propertyType: "casa",
+    },
+    serviceAddress: {
+      tipoDomicilio: "casa",
+      calle: "San Martín",
+      numeroCasa: "140",
+      informacionExtra: "Portón azul",
     },
   }, captureDownload);
 
   assert.equal(downloadedFileName, "comprobante-solicitud-42.pdf");
   assert.equal(new TextDecoder().decode(new Uint8Array(pdfContent)).startsWith("%PDF-"), true);
+  assert.match(new TextDecoder().decode(new Uint8Array(pdfContent)), /San Mart/);
 });
 
 test("usa el nombre genérico si la solicitud no tiene id", async () => {

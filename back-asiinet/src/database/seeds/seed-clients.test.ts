@@ -51,6 +51,22 @@ test("las 50 descripciones con marcador y detalles pasan el esquema Zod de clien
   }
 });
 
+test("las solicitudes semilla cubren los cuatro tipos de domicilio con sus campos requeridos", () => {
+  const { requests } = buildClientSeedPlan(today);
+  const addresses = requests.map(({ body }) => body.serviceAddress);
+  assert.deepEqual(
+    [...new Set(addresses.map(({ tipoDomicilio }) => tipoDomicilio))].sort(),
+    ["casa", "comercio", "departamento", "otro"]
+  );
+  assert.ok(addresses.every(({ calle }) => calle.trim().length > 0));
+  assert.ok(addresses
+    .filter(({ tipoDomicilio }) => tipoDomicilio === "departamento")
+    .every(({ numeroPiso }) => Boolean(numeroPiso?.trim())));
+  assert.ok(addresses
+    .filter(({ tipoDomicilio }) => tipoDomicilio === "otro")
+    .every(({ informacionExtra }) => Boolean(informacionExtra?.trim())));
+});
+
 test("reparte 25 visitas futuras y conserva 25 solicitudes sin visita", () => {
   const { requests } = buildClientSeedPlan(today);
   const withVisit = requests.filter(({ body }) => "visitDate" in body);

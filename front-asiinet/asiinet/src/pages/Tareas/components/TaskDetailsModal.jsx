@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getTaskServiceDetailEntries } from "../../../../../../shared/taskServiceDetails.js";
+import { getTaskServiceAddressEntries } from "../../../../../../shared/taskServiceAddress.js";
 import { generateReceiptPdf } from "../../../utils/generateReceiptPdf.js";
 import "./TaskDetailsModal.css";
 
@@ -7,6 +8,7 @@ function TaskDetailsModal({ task, isClient, onClose }) {
   const dialogRef = useRef(null);
   const [receiptError, setReceiptError] = useState("");
   const serviceDetails = getTaskServiceDetailEntries(task.service, task.serviceDetails);
+  const serviceAddress = getTaskServiceAddressEntries(task.serviceAddress);
 
   async function handleReceiptDownload() {
     setReceiptError("");
@@ -67,6 +69,23 @@ function TaskDetailsModal({ task, isClient, onClose }) {
 
         <div className="task-details-modal__body">
           {receiptError && <p className="task-details-modal__receipt-error" role="alert">{receiptError}</p>}
+          <section className="task-details-modal__section" aria-labelledby="task-service-address-title">
+            <h3 id="task-service-address-title">Dirección del servicio</h3>
+            {serviceAddress.length > 0 ? (
+              <dl className="task-details-modal__service-details">
+                {serviceAddress.map((entry) => (
+                  <div key={entry.label}>
+                    <dt>{entry.label}</dt>
+                    <dd>{entry.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="task-details-modal__empty">
+                Esta solicitud no tiene una dirección registrada.
+              </p>
+            )}
+          </section>
           <section className="task-details-modal__section" aria-labelledby="task-service-details-title">
             <h3 id="task-service-details-title">Desglose específico del servicio</h3>
             {serviceDetails.length > 0 ? (

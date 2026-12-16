@@ -141,6 +141,7 @@ Hay una ruta catch-all/404 definida. Los módulos de empleados, roles y document
 - `src/pages/Panel.jsx`: panel interno con navegación, información de operaciones y galería para clientes; no es un tablero de métricas de la API.
 - `src/pages/Profile.jsx`: perfil, incluido `fotoPerfil` como Data URL leído en el navegador.
 - `src/pages/Tareas.jsx`: listado, búsqueda/filtro, formularios, confirmación de borrado, tabla y representación para móvil.
+- `src/pages/Tareas/components/ServiceAddressFields.jsx`: dirección del servicio con campos dinámicos y validación por tipo de domicilio en solicitudes/tareas.
 - `src/pages/Users.jsx`: gestión administrativa de usuarios, con tabla adaptable, alta, edición de nombre/email/rol y borrado confirmado.
 - `components/gallery/GalleryCarousel.jsx`: carrusel local con `foto1.jpg`, `foto2.jpg` y `foto3.jpg`; controles y puntos se reutilizan dentro de Home.
 - `components/dashboard/DashboardSidebar.jsx` y `AccountActions.jsx`: navegación y cuenta compartidas por las páginas del panel.
@@ -175,8 +176,8 @@ Todas las rutas, salvo que se indique, están bajo `/api`. Las rutas de usuarios
 | `PUT /users/:id` | Sí + `users:write` | Actualiza únicamente `nombre`, `email` y/o `role`; devuelve `{ user }` sin hash. Protege al último admin y los roles compatibles con asignaciones de tareas. |
 | `DELETE /users/:id` | Sí + `users:write` | Elimina un usuario sin tareas asociadas; no permite autoeliminación ni eliminar al último admin. Devuelve `{ message }`. |
 | `GET /tasks` | Sí + `tasks:read` | Sin `page` ni `pageSize` conserva `{ tasks }` completo con el alcance del rol. Con paginación admite `page` (predeterminado 1), `pageSize` (predeterminado 20, 1–100), `q` (hasta 100 caracteres) y `status`; devuelve `{ tasks, meta: { page, pageSize, total, totalPages } }`. Valores inválidos o parámetros desconocidos devuelven 400. |
-| `POST /tasks` | Sí + `tasks:create` | Crea tarea/solicitud; cliente y admin/supervisor pueden incluir `visitDate` y `visitTimeSlot` juntos; la visita del cliente es opcional; devuelve `{ task }` con HTTP 201. |
-| `PUT /tasks/:id` | Sí + `tasks:update` + acceso a esa tarea | Actualiza campos permitidos según rol; admin/supervisor pueden conservar, quitar o reprogramar la visita en cualquier estado; devuelve `{ task }`. |
+| `POST /tasks` | Sí + `tasks:create` | Crea tarea/solicitud con `serviceAddress` requerido; cliente y admin/supervisor pueden incluir `visitDate` y `visitTimeSlot` juntos; la visita del cliente es opcional; devuelve `{ task }` con HTTP 201. |
+| `PUT /tasks/:id` | Sí + `tasks:update` + acceso a esa tarea | Actualiza campos permitidos según rol; admin/supervisor pueden conservar, quitar o reprogramar la visita en cualquier estado y editar la dirección; devuelve `{ task }`. |
 | `PATCH /tasks/:id/cancelar` | Sí + `tasks:update` + rol cliente + solicitud propia | Cambia a `Cancelada` solo solicitudes pendientes/no iniciadas; devuelve `{ task }`, o 400 si ya no está en estado inicial. |
 | `DELETE /tasks/:id` | Sí + `tasks:delete` + acceso | Elimina y devuelve `{ message: "Tarea eliminada" }`. |
 | `GET /events` | Sí + `calendar:read` | Devuelve eventos filtrados opcionalmente por `?month=YYYY-MM`, con indicador `esPropio`. Lectura para `admin`, `supervisor`, `operador`. |
@@ -226,10 +227,11 @@ Para proteger al último administrador, las operaciones de cambio de rol/borrado
 
 ## Reglas y datos de tareas
 
-Entidad TypeORM `Task` en tabla `tareas`. Campos principales: `id`, texto `client`/`employee`, relaciones opcionales con usuarios a través de `clientId`/`employeeId`, `createdAt`, `dueDate`, `visitDate`, `visitTimeSlot`, `description`, `service`, `priority` y `status`. La API administrativa impide eliminar usuarios con referencias a tareas antes de que aplique el `onDelete: SET NULL`.
+Entidad TypeORM `Task` en tabla `tareas`. Campos principales: `id`, texto `client`/`employee`, relaciones opcionales con usuarios a través de `clientId`/`employeeId`, `createdAt`, `dueDate`, `visitDate`, `visitTimeSlot`, `description`, `service`, `serviceDetails`, `serviceAddress`, `priority` y `status`. La API administrativa impide eliminar usuarios con referencias a tareas antes de que aplique el `onDelete: SET NULL`.
 
 - Servicios aceptados: `Instalación`, `Reconexión`, `Servicio técnico`, `Desconexión`.
 - `serviceDetails` es nullable y se valida con unión Zod estricta discriminada por servicio; las opciones compartidas están en `shared/taskServiceDetails.js` y son ejemplos a confirmar.
+- `serviceAddress` se guarda como JSON independiente y es obligatorio al crear: `tipoDomicilio`, `calle` y, según el tipo, `numeroPiso` o `informacionExtra`. Cliente no puede cambiar la dirección en su PUT de solo descripción; admin/supervisor pueden editarla.
 - Cliente puede enviar detalles al crear; admin y supervisor al crear/editar; operador no. Cambiar el servicio sin detalles nuevos limpia el valor; omitirlos sin cambiar el servicio conserva los ya guardados. Las tareas anteriores se serializan con `serviceDetails: null`.
 - `visitDate` y `visitTimeSlot` son campos nullable y forman un par. La lista de franjas, etiquetas y el texto `A coordinar` se comparte desde `shared/taskVisitSlots.js`. Cliente puede asignar una visita opcional al crear; cliente y operador no pueden cambiarla después. En un `PUT` administrativo, omitir ambos conserva, `null` en ambos quita y ambos completos asignan/reprograman; se rechazan pares incompletos, pero no se bloquea por estado.
 - Una visita nueva o una fecha cambiada no puede ser anterior al día actual de `America/Argentina/Buenos_Aires`; se comparan cadenas `YYYY-MM-DD`. Editar otros campos conserva sin revalidación una visita pasada ya existente. El frontend presenta fechas directamente desde `YYYY-MM-DD`, sin parsearlas en zona local.
@@ -245,7 +247,7 @@ Entidad TypeORM `Task` en tabla `tareas`. Campos principales: `id`, texto `clien
 - Para operador, el backend exige asignación del cliente y del empleado al crear; no obstante, la interfaz actual no ofrece creación de tarea a operadores.
 - El listado serializado expone `id` y `number` (ambos basados en el ID), cliente/empleado, IDs, fechas y detalles de tarea.
 
-Las validaciones por rol difieren: todos los cuerpos se validan con schemas Zod estrictos y los payloads se construyen con listas explícitas en `shared/taskPayload.js`. Cliente crea con `description`, `service`, `serviceDetails?` y una visita opcional completa; edita solo `description`. Operador edita solo `{ dueDate, status }`, con `dueDate` opcional y sin detalles ni visita; admin/supervisor pueden omitir o vaciar `dueDate` al crear/editar. Si la fecha se informa, debe ser igual o posterior a `createdAt`. Tabla, tarjetas y formulario muestran `Sin fecha` cuando no hay plazo.
+Las validaciones por rol difieren: todos los cuerpos se validan con schemas Zod estrictos y los payloads se construyen con listas explícitas en `shared/taskPayload.js`. Cliente crea con `description`, `service`, `serviceAddress` requerido, `serviceDetails?` y una visita opcional completa; edita solo `description`. Operador edita solo `{ dueDate, status }`, con `dueDate` opcional y sin detalles, dirección ni visita; admin/supervisor pueden omitir o vaciar `dueDate` al crear/editar. Si la fecha se informa, debe ser igual o posterior a `createdAt`. Tabla, tarjetas y formulario muestran `Sin fecha` cuando no hay plazo.
 
 ## Base de datos y modelo de usuario
 

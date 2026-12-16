@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { SERVICE_DETAIL_OPTIONS, type TaskServiceName } from "../../../../shared/taskServiceDetails.js";
 import { TASK_VISIT_TIME_SLOTS } from "../../../../shared/taskVisitSlots.js";
+import type { TaskServiceAddress } from "../../../../shared/taskServiceAddress.js";
 import { parseTaskCreateInput, type TaskInput } from "../../modules/task/task.controller.js";
 import { createTaskService } from "../../modules/task/task.service.js";
 import type { User } from "../../modules/user/user.entity.js";
@@ -26,6 +27,7 @@ export type ClientSeedPlan = {
       description: string;
       service: TaskServiceName;
       serviceDetails: Record<string, unknown>;
+      serviceAddress: TaskServiceAddress;
       visitDate?: string;
       visitTimeSlot?: string;
     };
@@ -55,7 +57,6 @@ const buildServiceDetails = (service: TaskServiceName, index: number) => {
         )),
       }],
       speed: optionAt(service, "speed", index),
-      propertyType: optionAt(service, "propertyType", index),
     };
   }
   if (service === "Reconexión") {
@@ -77,6 +78,27 @@ const buildServiceDetails = (service: TaskServiceName, index: number) => {
   return {
     reason: optionAt(service, "reason", index),
     equipmentReturn: optionAt(service, "equipmentReturn", index),
+  };
+};
+
+const buildServiceAddress = (index: number): TaskServiceAddress => {
+  const tipoDomicilio = (["casa", "departamento", "comercio", "otro"] as const)[index % 4];
+  const streetNames = ["San Martín", "Belgrano", "Rivadavia", "Mitre", "Sarmiento"];
+  const address = {
+    tipoDomicilio,
+    calle: streetNames[index % streetNames.length],
+    ...(index % 5 === 0 ? {} : { numeroCasa: String(100 + index * 3) }),
+  };
+
+  return {
+    ...address,
+    ...(index % 2 === 0 ? { informacionExtra: "Timbre junto al portón" } : {}),
+    ...(tipoDomicilio === "departamento" ? { numeroPiso: `${(index % 8) + 1} B` } : {}),
+    ...(tipoDomicilio === "comercio" ? { numeroPiso: `Local ${index + 1}` } : {}),
+    ...(tipoDomicilio === "otro" ? {
+      numeroPiso: index % 2 === 0 ? "Casa al fondo" : undefined,
+      informacionExtra: "Acceso por pasillo lateral, portón verde",
+    } : {}),
   };
 };
 
@@ -108,6 +130,7 @@ export const buildClientSeedPlan = (today: string): ClientSeedPlan => {
       description,
       service,
       serviceDetails: buildServiceDetails(service, index),
+      serviceAddress: buildServiceAddress(index),
     };
 
     if (index % 2 === 0) {

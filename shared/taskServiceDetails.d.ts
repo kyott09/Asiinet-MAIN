@@ -22,6 +22,11 @@ export const SERVICE_DETAIL_OPTIONS: Record<TaskServiceName, TaskServiceDetailFi
 
 export function validateTaskServiceDetails(service: TaskServiceName, details: unknown): Record<string, string>;
 
+export function sanitizeTaskServiceDetails(
+  service: TaskServiceName,
+  details: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null;
+
 export function getTaskServiceDetailEntries(
   service: TaskServiceName,
   details: Record<string, unknown> | null | undefined

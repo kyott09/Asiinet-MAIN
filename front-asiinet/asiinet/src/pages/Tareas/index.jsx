@@ -14,6 +14,7 @@ import { validateTaskForm } from "./taskFormValidation.js";
 import Pagination from "../../components/pagination/Pagination";
 import { getValidPage } from "../../components/pagination/paginationUtils.js";
 import { buildTaskPayload } from "../../../../../shared/taskPayload.js";
+import { sanitizeTaskServiceDetails } from "../../../../../shared/taskServiceDetails.js";
 import { buildTaskListQuery, readTaskPaginationState } from "./taskPagination.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8080";
@@ -80,6 +81,13 @@ const emptyForm = {
   priority: "Baja",
   status: "Vista",
   serviceDetails: null,
+  serviceAddress: {
+    tipoDomicilio: "",
+    calle: "",
+    numeroCasa: "",
+    numeroPiso: "",
+    informacionExtra: "",
+  },
   visitDate: "",
   visitTimeSlot: "",
 };
@@ -157,6 +165,7 @@ function Tareas() {
   const [form, setForm] = useState(emptyForm);
   const [fieldErrors, setFieldErrors] = useState({});
   const [serviceDetailsErrors, setServiceDetailsErrors] = useState({});
+  const [serviceAddressErrors, setServiceAddressErrors] = useState({});
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -318,8 +327,7 @@ function Tareas() {
     setForm(nextForm);
 
     if (validationAttempted) {
-      const { fieldErrors: nextFieldErrors, serviceDetailsErrors: nextDetailsErrors } =
-        validateTaskForm({
+      const validation = validateTaskForm({
           form: nextForm,
           tasks,
           userId: user?.id,
@@ -329,9 +337,11 @@ function Tareas() {
           today: today(),
           canWriteVisit: !isEmployee && (!isClient || editingId === null),
           canWriteDetails: isClient ? editingId === null : !isEmployee,
+          canWriteAddress: isClient ? editingId === null : !isEmployee,
         });
-      setFieldErrors(nextFieldErrors);
-      setServiceDetailsErrors(nextDetailsErrors);
+      setFieldErrors(validation.fieldErrors);
+      setServiceDetailsErrors(validation.serviceDetailsErrors);
+      setServiceAddressErrors(validation.serviceAddressErrors);
     } else if (name === "visitDate") {
       setFieldErrors((current) => ({
         ...current,
@@ -366,6 +376,29 @@ function Tareas() {
     setError("");
   }
 
+  function handleServiceAddressChange(serviceAddress) {
+    const nextForm = { ...form, serviceAddress };
+    setForm(nextForm);
+    if (validationAttempted) {
+      const { serviceAddressErrors: nextAddressErrors } = validateTaskForm({
+        form: nextForm,
+        tasks,
+        userId: user?.id,
+        isClient,
+        isEmployee,
+        editingId,
+        today: today(),
+        canWriteVisit: !isEmployee && (!isClient || editingId === null),
+        canWriteDetails: isClient ? editingId === null : !isEmployee,
+        canWriteAddress: isClient ? editingId === null : !isEmployee,
+      });
+      setServiceAddressErrors(nextAddressErrors);
+    } else {
+      setServiceAddressErrors({});
+    }
+    setError("");
+  }
+
   function handleClearVisit() {
     setForm((current) => ({ ...current, visitDate: "", visitTimeSlot: "" }));
     setFieldErrors((current) => ({
@@ -382,6 +415,7 @@ function Tareas() {
     setError("");
     setFieldErrors({});
     setServiceDetailsErrors({});
+    setServiceAddressErrors({});
     setValidationAttempted(false);
   }
 
@@ -402,13 +436,16 @@ function Tareas() {
       today: today(),
       canWriteVisit,
       canWriteDetails,
+      canWriteAddress: isClient ? editingId === null : !isEmployee,
     });
     setValidationAttempted(true);
     setFieldErrors(validation.fieldErrors);
     setServiceDetailsErrors(validation.serviceDetailsErrors);
+    setServiceAddressErrors(validation.serviceAddressErrors);
     if (
       Object.keys(validation.fieldErrors).length > 0
       || Object.keys(validation.serviceDetailsErrors).length > 0
+      || Object.keys(validation.serviceAddressErrors).length > 0
     ) {
       return;
     }
@@ -456,7 +493,14 @@ function Tareas() {
       service: task.service,
       priority: task.priority,
       status: task.status,
-      serviceDetails: task.serviceDetails ?? null,
+      serviceDetails: sanitizeTaskServiceDetails(task.service, task.serviceDetails),
+      serviceAddress: task.serviceAddress ?? {
+        tipoDomicilio: "",
+        calle: "",
+        numeroCasa: "",
+        numeroPiso: "",
+        informacionExtra: "",
+      },
       visitDate: task.visitDate ?? "",
       visitTimeSlot: task.visitTimeSlot ?? "",
     });
@@ -466,6 +510,7 @@ function Tareas() {
     setError("");
     setFieldErrors({});
     setServiceDetailsErrors({});
+    setServiceAddressErrors({});
     setValidationAttempted(false);
     setShowForm(true);
   }
@@ -591,11 +636,14 @@ function Tareas() {
           isClient={isClient}
           isEmployee={isEmployee}
           canEditServiceDetails={isClient ? editingId === null : !isEmployee}
+          canEditServiceAddress={isClient ? editingId === null : !isEmployee}
           canEditVisit={!isEmployee && (!isClient || editingId === null)}
           onClearVisit={handleClearVisit}
           serviceDetailsErrors={serviceDetailsErrors}
+          serviceAddressErrors={serviceAddressErrors}
           fieldErrors={fieldErrors}
           onServiceDetailsChange={handleServiceDetailsChange}
+          onServiceAddressChange={handleServiceAddressChange}
           tasks={tasks}
           today={today}
           clients={clients}

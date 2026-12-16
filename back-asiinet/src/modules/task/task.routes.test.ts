@@ -100,10 +100,14 @@ test("rutas reales aplican auth y permissions; ownership usa un task repository 
   const clientCreateBody = {
     service: "Instalación",
     description: "Solicitud del cliente",
+    serviceAddress: {
+      tipoDomicilio: "casa",
+      calle: "San Martín",
+      numeroCasa: "140",
+    },
     serviceDetails: {
       equipment: [{ type: "modem", quantity: 1 }],
       speed: "300",
-      propertyType: "casa",
     },
   };
   const administrativeCreateBody = {
@@ -115,6 +119,7 @@ test("rutas reales aplican auth y permissions; ownership usa un task repository 
     priority: "Media",
     status: "Vista",
     serviceDetails: clientCreateBody.serviceDetails,
+    serviceAddress: clientCreateBody.serviceAddress,
   };
 
   assert.equal((await request(app, "POST", "/api/tasks", undefined, clientCreateBody)).status, 401);
@@ -151,6 +156,7 @@ test("rutas reales aplican auth y permissions; ownership usa un task repository 
     dueDate: futureDueDate,
     description: "Tarea legacy sin detalles",
     service: "Instalación",
+    serviceAddress: clientCreateBody.serviceAddress,
   });
   assert.equal(operatorLegacyCreate.status, 201);
 
@@ -246,7 +252,11 @@ test("middleware y servicio permiten gestionar tareas sin operador solo en Vista
   const details = {
     equipment: [{ type: "modem", quantity: 1 }],
     speed: "300",
-    propertyType: "casa",
+  };
+  const serviceAddress = {
+    tipoDomicilio: "casa",
+    calle: "San Martín",
+    numeroCasa: "140",
   };
   const adminUserIds = [1, 2];
   const statuses = ["Vista", "En proceso", "Terminada", "No terminada"];
@@ -265,6 +275,7 @@ test("middleware y servicio permiten gestionar tareas sin operador solo en Vista
     serviceDetails: { ...details, speed: "100" },
     priority: "Media",
     status,
+    serviceAddress,
     visitDate: null,
     visitTimeSlot: null,
   });
@@ -285,6 +296,7 @@ test("middleware y servicio permiten gestionar tareas sin operador solo en Vista
     const body = {
       service: "Instalación",
       description: "Solicitud del cliente",
+      serviceAddress,
       ...(visitTimeSlot ? { visitDate: futureDueDate, visitTimeSlot } : {}),
     };
     const response = await request(app, "POST", "/api/tasks", 4, body);
@@ -296,6 +308,7 @@ test("middleware y servicio permiten gestionar tareas sin operador solo en Vista
   const incompleteClientVisit = await request(app, "POST", "/api/tasks", 4, {
     service: "Instalación",
     description: "Solicitud incompleta",
+    serviceAddress,
     visitDate: futureDueDate,
   });
   assert.equal(incompleteClientVisit.status, 400);
@@ -361,6 +374,7 @@ test("middleware y servicio permiten gestionar tareas sin operador solo en Vista
       service: "Instalación",
       priority: "Media",
       status: "Vista",
+      serviceAddress,
     });
     assert.equal(createWithoutEmployee.status, 400);
     assert.equal(createWithoutEmployee.body.code, "BAD_REQUEST");

@@ -30,19 +30,6 @@ export const SERVICE_DETAIL_OPTIONS = {
         { value: "1000", label: "1000 Mbps" },
       ],
     },
-    {
-      name: "propertyType",
-      label: "Tipo de inmueble",
-      type: "select",
-      required: true,
-      maxLength: 12,
-      options: [
-        { value: "casa", label: "Casa" },
-        { value: "departamento", label: "Departamento" },
-        { value: "comercio", label: "Comercio" },
-        { value: "otro", label: "Otro" },
-      ],
-    },
   ],
   "Reconexión": [
     {
@@ -197,6 +184,18 @@ export function validateTaskServiceDetails(service, details) {
   }
 
   return errors;
+}
+
+export function sanitizeTaskServiceDetails(service, details) {
+  const fields = SERVICE_DETAIL_OPTIONS[service];
+  if (!details || typeof details !== "object" || Array.isArray(details) || !fields) {
+    return null;
+  }
+
+  const fieldNames = new Set(fields.map(({ name }) => name));
+  return Object.fromEntries(
+    Object.entries(details).filter(([name]) => fieldNames.has(name))
+  );
 }
 
 export function getTaskServiceDetailEntries(service, details) {

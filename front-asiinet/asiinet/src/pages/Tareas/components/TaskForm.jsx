@@ -1,11 +1,12 @@
 import ServiceDetailsFields from "./ServiceDetailsFields";
+import ServiceAddressFields from "./ServiceAddressFields";
 import TaskFieldError from "./TaskFieldError";
 import {
   NO_TASK_VISIT_LABEL,
   TASK_VISIT_TIME_SLOTS,
 } from "../../../../../../shared/taskVisitSlots.js";
 
-function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails, canEditVisit, onClearVisit, fieldErrors, serviceDetailsErrors, onServiceDetailsChange, tasks, today, clients, employees, loading, handleChange, getTaskStatusLabel, saving, handleSubmit, handleCancel }) {
+function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails, canEditServiceAddress, canEditVisit, onClearVisit, fieldErrors, serviceDetailsErrors, serviceAddressErrors, onServiceDetailsChange, onServiceAddressChange, tasks, today, clients, employees, loading, handleChange, getTaskStatusLabel, saving, handleSubmit, handleCancel }) {
   const employeeRequired = editingId === null || form.status !== "Vista";
   const employeeAssignmentError = fieldErrors.employeeId || (
     editingId !== null && employeeRequired && !form.employeeId
@@ -279,6 +280,16 @@ function TaskForm({ form, editingId, isClient, isEmployee, canEditServiceDetails
                 errors={serviceDetailsErrors}
                 disabled={saving}
                 onChange={onServiceDetailsChange}
+              />
+            )}
+
+            {canEditServiceAddress && (
+              <ServiceAddressFields
+                value={form.serviceAddress}
+                errors={serviceAddressErrors}
+                disabled={saving}
+                required={editingId === null}
+                onChange={onServiceAddressChange}
               />
             )}
 

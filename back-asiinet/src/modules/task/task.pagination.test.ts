@@ -28,6 +28,7 @@ const rows = [
   description: `Solicitud ${row.id}`,
   priority: "Baja",
   serviceDetails: null,
+  serviceAddress: null,
   visitDate: null,
   visitTimeSlot: null,
 }));

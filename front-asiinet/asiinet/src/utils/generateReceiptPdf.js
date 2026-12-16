@@ -1,4 +1,5 @@
 import { getTaskServiceDetailEntries } from "../../../../shared/taskServiceDetails.js";
+import { getTaskServiceAddressEntries } from "../../../../shared/taskServiceAddress.js";
 import { formatTaskVisit } from "../../../../shared/taskVisitSlots.js";
 
 const COLORS = {
@@ -154,6 +155,14 @@ export async function generateReceiptPdf(task, savePdf) {
 
   drawSection("Descripción del servicio solicitado");
   drawParagraph(task.description);
+
+  drawSection("Dirección del servicio");
+  const address = getTaskServiceAddressEntries(task.serviceAddress);
+  if (address.length === 0) {
+    drawRow("Dirección", "No se registró una dirección.");
+  } else {
+    address.forEach(({ label, value }) => drawRow(label, value));
+  }
 
   drawSection("Desglose / detalles específicos");
   const details = getTaskServiceDetailEntries(task.service, task.serviceDetails);

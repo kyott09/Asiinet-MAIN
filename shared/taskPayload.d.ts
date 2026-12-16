@@ -7,6 +7,13 @@ export type TaskFormPayload = {
   priority?: string;
   status?: string;
   serviceDetails?: unknown;
+  serviceAddress?: {
+    tipoDomicilio: "casa" | "departamento" | "comercio" | "otro" | "";
+    calle: string;
+    numeroCasa?: string | null;
+    numeroPiso?: string | null;
+    informacionExtra?: string | null;
+  } | null;
   visitDate?: string | null;
   visitTimeSlot?: string | null;
 };

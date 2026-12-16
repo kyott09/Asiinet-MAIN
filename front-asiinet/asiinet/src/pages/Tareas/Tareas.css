@@ -104,6 +104,30 @@
   background: var(--surface-soft);
 }
 
+.tasks-service-address {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.tasks-service-address > legend {
+  padding-inline: var(--space-2);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.tasks-service-address-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 .tasks-visit {
   display: grid;
   min-width: 0;
@@ -160,6 +184,8 @@
 }
 
 .tasks-detail-field select,
+.tasks-detail-field input,
+.tasks-detail-field textarea,
 .tasks-equipment-row select,
 .tasks-equipment-row input {
   box-sizing: border-box;
@@ -173,6 +199,11 @@
   color: var(--graphite);
   font: inherit;
   font-weight: 400;
+}
+
+.tasks-service-address [aria-invalid="true"] {
+  border-color: var(--orange-dark);
+  box-shadow: 0 0 0 1px var(--orange-dark);
 }
 
 .tasks-detail-field select:focus-visible,
@@ -767,6 +798,10 @@
   }
 
   .tasks-service-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tasks-service-address-grid {
     grid-template-columns: 1fr;
   }
 

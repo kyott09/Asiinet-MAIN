@@ -83,6 +83,36 @@ const normalizeStatusValue = (value: unknown) => {
 };
 
 const SERVICE_NAMES = ["Instalación", "Reconexión", "Servicio técnico", "Desconexión"] as const;
+const optionalAddressText = (max: number) => z.string().trim().max(max).nullable().optional();
+const addressCommonFields = {
+  calle: z.string().trim().min(1, "La calle es obligatoria.").max(160),
+  numeroCasa: optionalAddressText(30),
+};
+const serviceAddressSchema = z.discriminatedUnion("tipoDomicilio", [
+  z.object({
+    ...addressCommonFields,
+    tipoDomicilio: z.literal("casa"),
+    informacionExtra: optionalAddressText(500),
+  }).strict(),
+  z.object({
+    ...addressCommonFields,
+    tipoDomicilio: z.literal("departamento"),
+    numeroPiso: z.string().trim().min(1, "El número de piso o departamento es obligatorio.").max(60),
+    informacionExtra: optionalAddressText(500),
+  }).strict(),
+  z.object({
+    ...addressCommonFields,
+    tipoDomicilio: z.literal("comercio"),
+    numeroPiso: optionalAddressText(60),
+    informacionExtra: optionalAddressText(500),
+  }).strict(),
+  z.object({
+    ...addressCommonFields,
+    tipoDomicilio: z.literal("otro"),
+    numeroPiso: optionalAddressText(60),
+    informacionExtra: z.string().trim().min(1, "La información extra es obligatoria.").max(500),
+  }).strict(),
+]);
 const visitTimeSlotValues = TASK_VISIT_TIME_SLOTS.map(({ value }) => value) as [
   TaskVisitTimeSlot,
   ...TaskVisitTimeSlot[],
@@ -158,7 +188,6 @@ const serviceDetailSchemas = {
   "Instalación": z.object({
     equipment: listFieldSchema("Instalación", "equipment", equipmentItemSchema),
     speed: optionFieldSchema("Instalación", "speed"),
-    propertyType: optionFieldSchema("Instalación", "propertyType"),
   }).strict(),
   "Reconexión": z.object({
     reason: optionFieldSchema("Reconexión", "reason"),
@@ -196,11 +225,12 @@ const visitFields = {
   visitTimeSlot: z.enum(visitTimeSlotValues).nullable().optional(),
 };
 
-const administrativeVariant = <T extends TaskServiceName>(service: T) => z.object({
+const administrativeVariant = <T extends TaskServiceName>(service: T, isUpdate = false) => z.object({
   ...taskFields,
   employeeId: z.union([z.coerce.number().int().positive(), z.null()]).optional(),
   service: z.literal(service),
   serviceDetails: serviceDetailSchemas[service].nullable().optional(),
+  serviceAddress: isUpdate ? serviceAddressSchema.optional() : serviceAddressSchema,
   ...visitFields,
 }).strict();
 
@@ -208,6 +238,7 @@ const clientVariant = <T extends TaskServiceName>(service: T) => z.object({
   description: z.string().trim().min(1),
   service: z.literal(service),
   serviceDetails: serviceDetailSchemas[service].nullable().optional(),
+  serviceAddress: serviceAddressSchema,
   ...visitFields,
 }).strict();
 
@@ -216,6 +247,13 @@ const administrativeTaskSchema = z.discriminatedUnion("service", [
   administrativeVariant("Reconexión"),
   administrativeVariant("Servicio técnico"),
   administrativeVariant("Desconexión"),
+]).superRefine(validateVisitFields);
+
+const administrativeTaskUpdateSchema = z.discriminatedUnion("service", [
+  administrativeVariant("Instalación", true),
+  administrativeVariant("Reconexión", true),
+  administrativeVariant("Servicio técnico", true),
+  administrativeVariant("Desconexión", true),
 ]).superRefine(validateVisitFields);
 
 const clientRequestSchema = z.discriminatedUnion("service", [
@@ -228,6 +266,7 @@ const clientRequestSchema = z.discriminatedUnion("service", [
 const operatorCreateSchema = z.object({
   ...taskFields,
   service: z.enum(SERVICE_NAMES),
+  serviceAddress: serviceAddressSchema,
 }).strict();
 
 export type TaskInput = z.infer<typeof administrativeTaskSchema>;
@@ -319,7 +358,7 @@ export const parseTaskUpdateInput = (body: unknown, role?: string | null) => {
     }
   }
 
-  const result = administrativeTaskSchema.safeParse(normalizedBody);
+  const result = administrativeTaskUpdateSchema.safeParse(normalizedBody);
   if (!result.success) {
     throw AppError.badRequest(result.error.issues[0]?.message ?? "Datos de actualización no válidos");
   }

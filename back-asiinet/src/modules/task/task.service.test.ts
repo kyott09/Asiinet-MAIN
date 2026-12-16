@@ -7,6 +7,11 @@ import { getBuenosAiresDateOffset } from "./task.test-helpers.js";
 const serviceToday = getBuenosAiresDateOffset(0);
 const futureDueDate = getBuenosAiresDateOffset(30);
 const futureVisitDate = getBuenosAiresDateOffset(2);
+const serviceAddress = {
+  tipoDomicilio: "casa" as const,
+  calle: "San Martín",
+  numeroCasa: "140",
+};
 
 const users = new Map<number, any>([
   [1, { id: 1, nombre: "Cliente", email: "cliente@example.invalid", role: "cliente" }],
@@ -16,7 +21,6 @@ const users = new Map<number, any>([
 const installationDetails = {
   equipment: [{ type: "modem", quantity: 1 }],
   speed: "300",
-  propertyType: "casa",
 };
 
 function existingTask(id: number, overrides: Record<string, unknown> = {}) {
@@ -33,6 +37,7 @@ function existingTask(id: number, overrides: Record<string, unknown> = {}) {
     description: "Instalación domiciliaria",
     service: "Instalación",
     serviceDetails: installationDetails,
+    serviceAddress,
     priority: "Media",
     status: "Vista",
     visitDate: futureVisitDate,
@@ -98,6 +103,7 @@ test("el esquema, el servicio y el repositorio simulado conservan serviceDetails
     priority: "Media",
     status: "Vista",
     serviceDetails: installationDetails,
+    serviceAddress,
   }, actor.role) as TaskInput;
 
   const created = await service.create(createInput, actor);
@@ -112,6 +118,7 @@ test("el esquema, el servicio y el repositorio simulado conservan serviceDetails
     priority: "Media",
     status: "Vista",
     serviceDetails: installationDetails,
+    serviceAddress,
   }, actor.role) as TaskInput;
   await service.update(created.id, updateInput, actor);
 
@@ -126,6 +133,29 @@ test("PUT administrativo sin campos de visita conserva fecha y franja existentes
   assert.equal(tasks.get(20).visitTimeSlot, "manana");
 });
 
+test("PUT administrativo actualiza la dirección y la conserva si se omite después", async () => {
+  const { service, tasks } = serviceFor([existingTask(22)]);
+  const nextAddress = {
+    tipoDomicilio: "departamento" as const,
+    calle: "Belgrano",
+    numeroPiso: "5 A",
+  };
+  const updated = await service.update(
+    22,
+    administrativeUpdate({ serviceAddress: nextAddress }),
+    { id: 9, role: "admin" }
+  );
+  assert.deepEqual(updated.serviceAddress, nextAddress);
+
+  const unchanged = await service.update(
+    22,
+    administrativeUpdate(),
+    { id: 9, role: "admin" }
+  );
+  assert.deepEqual(unchanged.serviceAddress, nextAddress);
+  assert.deepEqual(tasks.get(22).serviceAddress, nextAddress);
+});
+
 test("crear una tarea administrativa guarda y serializa la visita asignada", async () => {
   const { service, writes } = serviceFor();
   const input = parseTaskCreateInput({
@@ -136,6 +166,7 @@ test("crear una tarea administrativa guarda y serializa la visita asignada", asy
     service: "Instalación",
     priority: "Media",
     status: "Vista",
+    serviceAddress,
     visitDate: futureVisitDate,
     visitTimeSlot: "noche",
   }, "supervisor") as TaskInput;
@@ -159,6 +190,7 @@ test("admin y supervisor guardan dueDate nulo cuando crean sin fecha o con el ca
         service: "Instalación",
         priority: "Media",
         status: "Terminada",
+        serviceAddress,
         ...(dueDate === undefined ? {} : { dueDate }),
       };
       const input = parseTaskCreateInput(body, role) as TaskInput;
@@ -181,6 +213,7 @@ test("admin y supervisor pueden crear con fecha válida y rechazan una fecha ant
       service: "Instalación",
       priority: "Media",
       status: "Vista",
+      serviceAddress,
     }, role) as TaskInput;
 
     await service.create(validInput, { id: 8, role });
@@ -195,6 +228,7 @@ test("admin y supervisor pueden crear con fecha válida y rechazan una fecha ant
       service: "Instalación",
       priority: "Media",
       status: "Vista",
+      serviceAddress,
     }, role) as TaskInput;
 
     await assert.rejects(
@@ -281,6 +315,7 @@ test("admin y supervisor pueden editar una tarea sin operador si queda en Vista"
         description: changes.description ?? "Instalación domiciliaria",
         service: "Instalación",
         status: "Vista",
+        serviceAddress,
         ...changes,
       }, role);
 
@@ -340,6 +375,7 @@ test("admin y supervisor limpian dueDate al editar sin fecha y mantienen la vali
     service: "Instalación",
     priority: "Media",
     status: "Vista",
+    serviceAddress,
   }, "admin");
 
   await assert.rejects(
@@ -412,6 +448,7 @@ test("crear como administrador sin operador se rechaza", async () => {
     service: "Instalación",
     priority: "Media",
     status: "Vista",
+    serviceAddress,
   }, "admin") as TaskInput;
 
   await assert.rejects(
@@ -464,6 +501,7 @@ test("crear cliente sin visita conserva ambos campos como null", async () => {
   const input = parseTaskCreateInput({
     service: "Instalación",
     description: "Solicitud sin coordinar",
+    serviceAddress,
   }, "cliente");
 
   const created = await service.create(input, { id: 1, role: "cliente" });
@@ -480,6 +518,7 @@ test("crear cliente con cada franja guarda y serializa la visita opcional", asyn
     const input = parseTaskCreateInput({
       service: "Instalación",
       description: `Solicitud ${slot}`,
+      serviceAddress,
       visitDate: getBuenosAiresDateOffset(1),
       visitTimeSlot: slot,
     }, "cliente");
@@ -498,6 +537,7 @@ test("crear cliente rechaza fecha de visita anterior al día de Buenos Aires", a
   const input = parseTaskCreateInput({
     service: "Instalación",
     description: "Solicitud con fecha pasada",
+    serviceAddress,
     visitDate: "2026-10-28",
     visitTimeSlot: "manana",
   }, "cliente");
@@ -531,6 +571,7 @@ test("today predeterminado del servicio usa la fecha de Buenos Aires", async (co
     const acceptedInput = parseTaskCreateInput({
       service: "Instalación",
       description: "Visita para hoy en Buenos Aires",
+      serviceAddress,
       visitDate: "2026-10-29",
       visitTimeSlot: "manana",
     }, "cliente");
@@ -544,6 +585,7 @@ test("today predeterminado del servicio usa la fecha de Buenos Aires", async (co
     const rejectedInput = parseTaskCreateInput({
       service: "Instalación",
       description: "Visita del día anterior",
+      serviceAddress,
       visitDate: "2026-10-28",
       visitTimeSlot: "manana",
     }, "cliente");
@@ -579,6 +621,7 @@ test("visita fechada hoy a las 22:00 de Argentina se acepta al crear y editar", 
     { role: "cliente", actor: { id: 1, role: "cliente" }, body: {
       service: "Instalación",
       description: "Solicitud del cliente",
+      serviceAddress,
       visitDate: simulatedToday,
       visitTimeSlot: "manana",
     } },
@@ -590,6 +633,7 @@ test("visita fechada hoy a las 22:00 de Argentina se acepta al crear y editar", 
       service: "Instalación",
       priority: "Media",
       status: "Vista",
+      serviceAddress,
       visitDate: simulatedToday,
       visitTimeSlot: "manana",
     } },
@@ -651,11 +695,13 @@ test("al crear como cliente, el serviceDetails guardado pertenece al actor de se
     service: "Instalación",
     description: "Alta domiciliaria",
     serviceDetails: installationDetails,
+    serviceAddress,
   }, { id: 1, role: "cliente" });
 
   const stored = tasks.get(created.id);
   assert.equal(stored.clientId, 1);
   assert.deepEqual(stored.serviceDetails, installationDetails);
+  assert.deepEqual(stored.serviceAddress, serviceAddress);
 });
 
 test("admin puede guardar detalles previamente validados en la tarea asignada", async () => {
@@ -669,10 +715,12 @@ test("admin puede guardar detalles previamente validados en la tarea asignada", 
     priority: "Media",
     status: "Vista",
     serviceDetails: installationDetails,
+    serviceAddress,
   }, { id: 9, role: "admin" });
 
   assert.equal(tasks.get(created.id).clientId, 1);
   assert.deepEqual(tasks.get(created.id).serviceDetails, installationDetails);
+  assert.deepEqual(tasks.get(created.id).serviceAddress, serviceAddress);
 });
 
 test("al cambiar de servicio sin detalles nuevos, elimina los detalles incompatibles", async () => {
@@ -786,15 +834,28 @@ test("cancelar una solicitud ajena o desde otro rol se rechaza", async () => {
   );
 });
 
-test("una solicitud cancelada no bloquea otra solicitud del mismo servicio", async () => {
-  const { service } = serviceFor([existingTask(33, { status: "Cancelada" })]);
+test("solicitudes canceladas y finalizadas no bloquean otra solicitud del mismo servicio", async () => {
+  for (const status of ["Cancelada", "Cancelado", "  cancelado ", "Finalizada", "Completada"]) {
+    const { service } = serviceFor([existingTask(33, { status })]);
 
-  const created = await service.create({
-    service: "Instalación",
-    description: "Nueva solicitud",
-  }, { id: 1, role: "cliente" });
+    const created = await service.create({
+      service: "Instalación",
+      description: "Nueva solicitud",
+      serviceAddress,
+    }, { id: 1, role: "cliente" });
 
-  assert.equal(created.status, "Vista");
+    assert.equal(created.status, "Vista", status);
+  }
+
+  const { service } = serviceFor([existingTask(33, { status: "Vista" })]);
+  await assert.rejects(
+    service.create({
+      service: "Instalación",
+      description: "Solicitud duplicada",
+      serviceAddress,
+    }, { id: 1, role: "cliente" }),
+    { code: "BAD_REQUEST", message: "Ya tienes una solicitud activa para este tipo de servicio." }
+  );
 });
 
 test("cancelar solo admite estados previos al inicio de la ejecución", async () => {

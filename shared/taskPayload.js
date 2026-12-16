@@ -13,6 +13,26 @@ function normalizeRole(role) {
 export function buildTaskPayload({ role, editingId, form, canWriteVisit = true }) {
   const normalizedRole = normalizeRole(role);
   const isEditing = editingId !== null && editingId !== undefined;
+  const addressFields = {
+    casa: ["calle", "numeroCasa", "informacionExtra"],
+    departamento: ["calle", "numeroCasa", "numeroPiso", "informacionExtra"],
+    comercio: ["calle", "numeroCasa", "numeroPiso", "informacionExtra"],
+    otro: ["calle", "numeroCasa", "numeroPiso", "informacionExtra"],
+  };
+  const addressType = form.serviceAddress?.tipoDomicilio;
+  const fields = Object.prototype.hasOwnProperty.call(addressFields, addressType)
+    ? addressFields[addressType]
+    : null;
+  const serviceAddress = fields
+    ? {
+      tipoDomicilio: addressType,
+      ...Object.fromEntries(
+        fields
+          .filter((field) => form.serviceAddress[field] !== "" && form.serviceAddress[field] !== undefined)
+          .map((field) => [field, form.serviceAddress[field]])
+      ),
+    }
+    : null;
 
   if (normalizedRole === "cliente") {
     if (isEditing) return { description: form.description };
@@ -20,6 +40,7 @@ export function buildTaskPayload({ role, editingId, form, canWriteVisit = true }
       description: form.description,
       service: form.service,
       serviceDetails: form.serviceDetails ?? null,
+      serviceAddress,
       visitDate: form.visitDate || null,
       visitTimeSlot: form.visitTimeSlot || null,
     };
@@ -47,6 +68,8 @@ export function buildTaskPayload({ role, editingId, form, canWriteVisit = true }
     status: form.status,
     serviceDetails: form.serviceDetails ?? null,
   };
+
+  if (serviceAddress) payload.serviceAddress = serviceAddress;
 
   if (canWriteVisit) {
     payload.visitDate = form.visitDate || null;
