@@ -1,4 +1,13 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from "typeorm";
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  JoinColumn,
+  ManyToOne,
+  RelationId,
+} from "typeorm";
+import { Cuadrilla } from "../cuadrilla/cuadrilla.entity.js";
 
 
 @Entity("usuarios")
@@ -37,6 +46,15 @@ export class User {
   @Column({ type: "longtext", nullable: true })
   fotoPerfil!: string | null;
 
+  @ManyToOne(() => Cuadrilla, (cuadrilla) => cuadrilla.empleados, {
+    nullable: true,
+    onDelete: "SET NULL",
+  })
+  @JoinColumn({ name: "cuadrillaId" })
+  cuadrilla?: Cuadrilla | null;
+
+  @RelationId((user: User) => user.cuadrilla)
+  cuadrillaId?: number | null;
 
   @CreateDateColumn()
   creadoEn!: Date;

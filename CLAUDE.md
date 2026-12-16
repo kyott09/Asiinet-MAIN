@@ -122,6 +122,7 @@ El punto de entrada es `src/main.jsx`; monta `App` dentro de `StrictMode`. `App.
 | `/tareas` | Tareas/solicitudes | Requiere sesión; CRUD y vistas dependen del rol. El listado pagina en servidor y guarda página, tamaño y filtros en la URL. |
 | `/calendario` | Calendario | Protegida en frontend para `admin`, `supervisor` y `operador`; gestión de eventos con persistencia API. Clientes sin acceso. |
 | `/vehiculos` | Vehículos | Protegida en frontend para `admin`, `supervisor` y `operador`; administra vehículos, modelos y marcas según el rol. Clientes sin acceso. |
+| `/cuadrillas` | Cuadrillas | Protegida para `admin` y `supervisor`; administra cuadrillas, integrantes operadores y su total de tareas asignadas. |
 
 Hay una ruta catch-all/404 definida. Los módulos de empleados, roles y documentación no tienen CRUD activo en el router.
 
@@ -156,7 +157,7 @@ El entry point usado por scripts es `back-asiinet/src/index.ts` (`src/index.js` 
 
 CORS permite credenciales y actualmente acepta orígenes localhost `5173`, `5174` y `5175` (además de peticiones sin `Origin`). El Vite actual sirve en `5174`. Antes de desplegar en otro dominio hay que revisar y configurar la lista en `src/index.ts`; no asumir que existe un proxy de Vite.
 
-Las rutas se montan en `/api/users`, `/api/tasks`, `/api/events`, `/api/brands`, `/api/vehicle-models` y `/api/vehicles`. `notFoundHandler` y `errorHandler` devuelven errores JSON; los errores de aplicación tienen forma `{ status: "error", code, message }`. Controladores asíncronos usan `asyncHandler`.
+Las rutas se montan en `/api/users`, `/api/tasks`, `/api/events`, `/api/brands`, `/api/vehicle-models`, `/api/vehicles` y `/api/cuadrillas`. `notFoundHandler` y `errorHandler` devuelven errores JSON; los errores de aplicación tienen forma `{ status: "error", code, message }`. Controladores asíncronos usan `asyncHandler`.
 
 ## API implementada
 
@@ -169,7 +170,7 @@ Todas las rutas, salvo que se indique, están bajo `/api`. Las rutas de usuarios
 | `POST /users/logout` | No | Limpia la cookie `token`. |
 | `GET /users/me` | Sí | Devuelve `{ user }` del usuario del JWT. |
 | `PUT /users/me` | Sí | Actualiza `nombre`, `email`, `fechaNacimiento`, `domicilio`, `telefono` y `fotoPerfil`; devuelve `{ message, user }`. |
-| `GET /users/assignables` | Sí + `users:read` | Devuelve `{ clients, employees }`, con elementos `{ id, nombre, email }`. Solo alimenta los selectores de tareas; no es una API general de administración. |
+| `GET /users/assignables` | Sí + `users:read` | Devuelve `{ clients, employees }`, con elementos `{ id, nombre, email }`; alimenta los selectores de tareas y de integrantes de cuadrillas, no es una API general de administración. |
 | `GET /users/admin-only` | Sí + rol admin | Endpoint de comprobación de acceso administrativo. |
 | `GET /users` | Sí + `users:write` | Solo admin. Devuelve `{ users }` con `id`, `nombre`, `email`, `role` y `creadoEn`; nunca incluye `passwordHash`. |
 | `POST /users` | Sí + `users:write` | Alta administrativa con `{ nombre, email, password, role }`; valida rol y contraseña de 8–72 bytes UTF-8, devuelve `{ user }` sin hash. |
@@ -180,6 +181,10 @@ Todas las rutas, salvo que se indique, están bajo `/api`. Las rutas de usuarios
 | `PUT /tasks/:id` | Sí + `tasks:update` + acceso a esa tarea | Actualiza campos permitidos según rol; admin/supervisor pueden conservar, quitar o reprogramar la visita en cualquier estado y editar la dirección; devuelve `{ task }`. |
 | `PATCH /tasks/:id/cancelar` | Sí + `tasks:update` + rol cliente + solicitud propia | Cambia a `Cancelada` solo solicitudes pendientes/no iniciadas; devuelve `{ task }`, o 400 si ya no está en estado inicial. |
 | `DELETE /tasks/:id` | Sí + `tasks:delete` + acceso | Elimina y devuelve `{ message: "Tarea eliminada" }`. |
+| `GET /cuadrillas` | Sí + rol admin/supervisor | Devuelve `{ cuadrillas }` con empleados públicos asignados y `totalTareasAsignadas`, contado desde las tareas de sus operadores. |
+| `POST /cuadrillas` | Sí + rol admin/supervisor | Crea `{ nombre, descripcion?, activa?, empleadoIds? }`; valida nombre único y que los operadores no pertenezcan a otra cuadrilla; devuelve `{ cuadrilla }`. |
+| `PUT /cuadrillas/:id` | Sí + rol admin/supervisor | Actualiza nombre, descripción, estado y/o `empleadoIds`; una lista vacía libera a los miembros actuales. |
+| `DELETE /cuadrillas/:id` | Sí + rol admin/supervisor | Elimina la cuadrilla y deja a sus operadores sin asignación; devuelve `{ message }`. |
 | `GET /events` | Sí + `calendar:read` | Devuelve eventos filtrados opcionalmente por `?month=YYYY-MM`, con indicador `esPropio`. Lectura para `admin`, `supervisor`, `operador`. |
 | `POST /events` | Sí + `calendar:write` | Crea evento con `{ titulo, tipo, fecha, horario?, descripcion? }` asignando el usuario creador del JWT. `horario` es nullable y admite hasta 10 caracteres. Tipos fijos: `reunion`, `cumpleanos`, `capacitacion`, `licencia`, `otro`. |
 | `PUT /events/:id` | Sí + `calendar:write` | Actualiza un evento existente, incluido su `horario` opcional (enviar `null` lo limpia). Solo el usuario creador puede modificarlo (403 para ajenos, incluidos admins). |
@@ -216,6 +221,7 @@ El permiso general no reemplaza las comprobaciones por recurso:
 - **Supervisor:** puede leer/actualizar tareas; no puede eliminarlas.
 - **Operador:** solo puede leer tareas asignadas a su `employeeId`; actualiza solo las que tiene asignadas y puede cambiar únicamente fecha de finalización (opcional) y estado.
 - **Cliente:** solo ve tareas asociadas a su `clientId`; puede crear una solicitud y editar únicamente la descripción de sus propias solicitudes. No puede eliminarlas.
+- **Cuadrillas:** solo admin y supervisor pueden listar o gestionar equipos; cada operador puede pertenecer a una sola cuadrilla.
 
 La API de tareas filtra las listas en el servicio; `requireTaskAccess` además comprueba la tarea concreta al actualizar o borrar. No confiar solo en el filtrado de frontend ni debilitar middleware para resolver un problema visual.
 
@@ -251,15 +257,17 @@ Las validaciones por rol difieren: todos los cuerpos se validan con schemas Zod 
 
 ## Base de datos y modelo de usuario
 
-`database/data-source.ts` conecta a MySQL mediante `mysql2` y registra las entidades `User`, `Task` y `Event`. `synchronize: true` sincroniza el esquema al iniciar; no hay migraciones TypeORM configuradas en el proyecto. Es conveniente para el entorno actual, pero los cambios de esquema requieren cautela antes de usarse con datos de producción.
+`database/data-source.ts` conecta a MySQL mediante `mysql2` y registra las entidades `User`, `Task`, `Event` y `Cuadrilla`. `synchronize: true` sincroniza el esquema al iniciar; no hay migraciones TypeORM configuradas en el proyecto. Es conveniente para el entorno actual, pero los cambios de esquema requieren cautela antes de usarse con datos de producción.
 
 Entidad `User` en tabla `usuarios`: `id`, `nombre`, `email` único, `passwordHash`, `role`, `fechaNacimiento`, `domicilio`, `telefono`, `fotoPerfil` (`longtext`) y `creadoEn`. Las contraseñas se guardan con bcrypt; nunca serializar `passwordHash` en respuestas. El perfil almacena una imagen JPEG como Data URL, redimensionada a un máximo de 400×400 px en el navegador. Express limita los cuerpos JSON y URL-encoded a 10 MB.
 
 Entidad `Event` en tabla `eventos`: `id`, `titulo`, `tipo`, `fecha`, `horario` (`varchar(10)`, nullable), `descripcion`, `creadorId` con relación ManyToOne a `User` (`onDelete: CASCADE`), `creadoEn` y `actualizadoEn`. Al eliminar un usuario, sus eventos se eliminan en cascada.
 
+Entidad `Cuadrilla` en tabla `cuadrillas`: `id`, `nombre` único, `descripcion` nullable, `activa`, `createdAt` y relación OneToMany con `User`. Cada usuario puede tener `cuadrillaId` nullable; eliminar la cuadrilla libera a sus integrantes.
+
 ## Límites funcionales: no presentar como implementado
 
-- Cuadrillas, empleados como módulo independiente, stock/materiales, mantenimiento, métricas/rendimiento y documentación.
+- Empleados como módulo independiente, stock/materiales, mantenimiento, métricas/rendimiento y documentación.
 - Rutas de frontend distintas a las de la tabla de navegación.
 - Cualquier dato ficticio que se presente como proveniente de API.
 

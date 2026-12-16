@@ -20,12 +20,14 @@ function DashboardSidebar() {
   const isAdmin = role === "admin";
   const isClient = role === "cliente";
   const canAccessVehicles = role === "admin" || role === "supervisor";
+  const canAccessTeams = canAccessVehicles;
 
   const links = [
     { label: "Inicio", icon: "fa-house", href: "/panel" },
     { label: isClient ? "Solicitudes" : "Tareas", icon: "fa-list-check", href: "/tareas" },
     ...(!isClient ? [{ label: "Calendario", icon: "fa-calendar-days", href: "/calendario" }] : []),
     ...(canAccessVehicles ? [{ label: "Vehículos", icon: "fa-truck", href: "/vehiculos" }] : []),
+    ...(canAccessTeams ? [{ label: "Cuadrillas", icon: "fa-people-group", href: "/cuadrillas" }] : []),
     ...(isAdmin ? [{ label: "Usuarios", icon: "fa-users", href: "/users" }] : []),
   ];
 

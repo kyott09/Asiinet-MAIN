@@ -113,8 +113,8 @@ function Panel() {
         )}
 
         <p className="home-footnote">
-          El panel centraliza tareas y solicitudes. La gestión de vehículos,
-          materiales y cuadrillas está prevista para futuras etapas.
+          El panel centraliza tareas y solicitudes. Los vehículos y las cuadrillas
+          se gestionan desde el menú lateral.
         </p>
       </main>
     </div>

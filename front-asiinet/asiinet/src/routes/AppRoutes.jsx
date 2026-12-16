@@ -11,6 +11,7 @@ import NotFound from "../pages/NotFound";
 import Calendar from "../pages/Calendar";
 import CalendarLogs from "../pages/CalendarLogs";
 import Vehiculos from "../pages/Vehiculos";
+import Cuadrillas from "../pages/Cuadrillas";
 
 function getUserSession() {
   try {
@@ -110,6 +111,14 @@ function AppRoutes() {
               <Vehiculos />
             </ProtectedRoute>
           } //Ruta protegida solo para usuarios con rol "admin" o "supervisor"
+        />
+        <Route
+          path="/cuadrillas"
+          element={
+            <ProtectedRoute allowedRoles={["admin", "supervisor"]}>
+              <Cuadrillas />
+            </ProtectedRoute>
+          }
         />
         <Route path="*" element={<NotFound />} />
       </Routes>
