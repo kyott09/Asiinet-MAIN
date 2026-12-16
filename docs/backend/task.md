@@ -6,9 +6,9 @@ Gestiona las solicitudes de servicio y tareas asignadas, con permisos por rol y 
 
 ## Responsabilidades
 
-`task.routes.ts` define `GET /` (`tasks:read`), `POST /` (`tasks:create`), `PUT /:id` (`tasks:update` y acceso de recurso para actualizar) y `DELETE /:id` (`tasks:delete` y acceso de recurso para borrar). Todas requieren sesión.
+`task.routes.ts` define `GET /` (`tasks:read`), `POST /` (`tasks:create`), `PUT /:id` (`tasks:update` y acceso de recurso para actualizar), `PATCH /:id/cancelar` (solo cliente, `tasks:update` y acceso de recurso) y `DELETE /:id` (`tasks:delete` y acceso de recurso para borrar). Todas requieren sesión.
 
-`getAll`, `create`, `update` y `remove` en `task.controller.ts` validan/ejecutan la operación y responden respectivamente con `{ tasks }`, `{ task }`, `{ task }` y `{ message }` (altas con 201; las demás con 200). `parseTaskCreateInput` y `parseTaskUpdateInput` definen los campos aceptados según rol. `parseTaskListQuery` valida con Zod estricto los parámetros del listado paginado.
+`getAll`, `create`, `update`, `cancel` y `remove` en `task.controller.ts` validan/ejecutan la operación y responden respectivamente con `{ tasks }`, `{ task }`, `{ task }`, `{ task }` y `{ message }` (altas con 201; las demás con 200). `parseTaskCreateInput` y `parseTaskUpdateInput` definen los campos aceptados según rol. `parseTaskListQuery` valida con Zod estricto los parámetros del listado paginado.
 
 ## Cómo se conecta
 
@@ -21,7 +21,9 @@ El middleware `requirePermission` consulta la matriz de `ROLE_PERMISSIONS`; `req
 | Admin | Todas | Sí | Sí, campos generales | Sí |
 | Supervisor | Todas | Sí | Sí, campos generales | No |
 | Operador | Tareas asignadas como operador en la lista | Sí | Tareas asignadas; fecha y estado | No |
-| Cliente | Sus solicitudes | Sí | Propias; descripción | No |
+| Cliente | Sus solicitudes | Sí | Propias; descripción o cancelación mientras estén pendientes | No |
+
+`PATCH /api/tasks/:id/cancelar` no recibe cuerpo y devuelve `{ task }` con estado `Cancelada`. Solo lo puede invocar un cliente para una solicitud propia. El servicio acepta estados iniciales `Pendiente`, `Vista`, `Solicitada` y `A coordinar`; en cualquier otro estado devuelve `400`, y una tarea ajena devuelve `403`. Las solicitudes canceladas no bloquean una nueva solicitud del mismo servicio.
 
 El acceso de recurso para actualización permite admin y supervisor en cualquier tarea, operador únicamente si coincide `employeeId`, y cliente únicamente si coincide `clientId`. Para borrado, `canAccessTask` da acceso al admin, pero la ruta también exige `tasks:delete`, que solo tiene admin en la matriz actual. La lectura individual de `requireTaskAccess` permite operador si coincide `employeeId` o `clientId`, y cliente si coincide `clientId`; la lista de operador, en `getAll`, se filtra por `employeeId`.
 
@@ -35,7 +37,7 @@ Al crear, el cliente queda fijado a la identidad de sesión; la solicitud del cl
 
 Al editar, admin/supervisor pueden conservar, quitar o modificar el operador solo con estas reglas: una tarea ya sin operador puede mantenerse así mientras el estado resultante sea `Vista`; si el estado cambia a otro valor, debe haber un operador. No se puede quitar el operador de una tarea que ya lo tiene asignado. Cliente sigue pudiendo editar solo la descripción y operador no puede editar visita ni detalles.
 
-Los estados finales reconocidos al comprobar solicitudes activas son `terminada`, `finalizada` y `finalizado`. Las reglas de normalización de campos y valores opcionales están en `parseTaskCreateInput` y `parseTaskUpdateInput` de `task.controller.ts`. Los schemas de creación y actualización son estrictos. Cliente crea con `description`, `service` y `serviceDetails` opcional o `null`, y actualiza solo descripción. Operador conserva el PUT limitado a `{ dueDate, status }`, con `dueDate` opcional; al omitirlo o enviarlo vacío se persiste `null`, y no puede enviar detalles ni campos de visita. Admin/supervisor pueden omitir o dejar vacío `dueDate` al crear y editar; `Terminada` no exige plazo. Cuando se informa, la fecha no puede ser anterior a `createdAt`. Admin/supervisor también pueden crear y editar `serviceDetails` opcional o `null` junto con los campos administrativos y de visita.
+Los estados que no cuentan como solicitudes activas son `terminada`, `finalizada`, `finalizado`, `completada`, `completado`, `cancelada` y `cancelado`. Las reglas de normalización de campos y valores opcionales están en `parseTaskCreateInput` y `parseTaskUpdateInput` de `task.controller.ts`. Los schemas de creación y actualización son estrictos. Cliente crea con `description`, `service` y `serviceDetails` opcional o `null`, actualiza solo descripción y cancela por el endpoint específico descrito arriba. Operador conserva el PUT limitado a `{ dueDate, status }`, con `dueDate` opcional; al omitirlo o enviarlo vacío se persiste `null`, y no puede enviar detalles ni campos de visita. Admin/supervisor pueden omitir o dejar vacío `dueDate` al crear y editar; `Terminada` no exige plazo. Cuando se informa, la fecha no puede ser anterior a `createdAt`. Admin/supervisor también pueden crear y editar `serviceDetails` opcional o `null` junto con los campos administrativos y de visita.
 
 `serviceDetails` se valida con una unión estricta discriminada por `service`. Los campos y opciones están declarados en la única constante `SERVICE_DETAIL_OPTIONS` de `shared/taskServiceDetails.js`; sus opciones son ejemplos **a confirmar**. Instalación incluye equipamiento y cantidad, velocidad y tipo de inmueble; Reconexión motivo/equipamiento disponible; Servicio técnico problema/equipamiento afectado; Desconexión motivo y retiro de equipos. Los detalles no compatibles se rechazan con `400`. Al cambiar el servicio en una actualización administrativa sin detalles nuevos, se limpia el valor a `null`; si no cambia y el campo se omite, se conservan los detalles previamente validados. Tareas existentes sin el campo se serializan como `null`.
 

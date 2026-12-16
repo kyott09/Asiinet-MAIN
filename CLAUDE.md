@@ -177,6 +177,7 @@ Todas las rutas, salvo que se indique, están bajo `/api`. Las rutas de usuarios
 | `GET /tasks` | Sí + `tasks:read` | Sin `page` ni `pageSize` conserva `{ tasks }` completo con el alcance del rol. Con paginación admite `page` (predeterminado 1), `pageSize` (predeterminado 20, 1–100), `q` (hasta 100 caracteres) y `status`; devuelve `{ tasks, meta: { page, pageSize, total, totalPages } }`. Valores inválidos o parámetros desconocidos devuelven 400. |
 | `POST /tasks` | Sí + `tasks:create` | Crea tarea/solicitud; cliente y admin/supervisor pueden incluir `visitDate` y `visitTimeSlot` juntos; la visita del cliente es opcional; devuelve `{ task }` con HTTP 201. |
 | `PUT /tasks/:id` | Sí + `tasks:update` + acceso a esa tarea | Actualiza campos permitidos según rol; admin/supervisor pueden conservar, quitar o reprogramar la visita en cualquier estado; devuelve `{ task }`. |
+| `PATCH /tasks/:id/cancelar` | Sí + `tasks:update` + rol cliente + solicitud propia | Cambia a `Cancelada` solo solicitudes pendientes/no iniciadas; devuelve `{ task }`, o 400 si ya no está en estado inicial. |
 | `DELETE /tasks/:id` | Sí + `tasks:delete` + acceso | Elimina y devuelve `{ message: "Tarea eliminada" }`. |
 | `GET /events` | Sí + `calendar:read` | Devuelve eventos filtrados opcionalmente por `?month=YYYY-MM`, con indicador `esPropio`. Lectura para `admin`, `supervisor`, `operador`. |
 | `POST /events` | Sí + `calendar:write` | Crea evento con `{ titulo, tipo, fecha, horario?, descripcion? }` asignando el usuario creador del JWT. `horario` es nullable y admite hasta 10 caracteres. Tipos fijos: `reunion`, `cumpleanos`, `capacitacion`, `licencia`, `otro`. |
@@ -234,12 +235,12 @@ Entidad TypeORM `Task` en tabla `tareas`. Campos principales: `id`, texto `clien
 - Una visita nueva o una fecha cambiada no puede ser anterior al día actual de `America/Argentina/Buenos_Aires`; se comparan cadenas `YYYY-MM-DD`. Editar otros campos conserva sin revalidación una visita pasada ya existente. El frontend presenta fechas directamente desde `YYYY-MM-DD`, sin parsearlas en zona local.
 - Cliente mantiene `PUT` de solo `description`; operador no puede enviar campos de visita ni `serviceDetails`. Si una tarea está sin operador, admin/supervisor pueden editarla y mantenerla sin asignación mientras el estado resultante sea `Vista`; para los demás estados se requiere operador. La creación administrativa sigue requiriendo operador.
 - Prioridad: `Baja`, `Media`, `Alta`.
-- Estados usados por la UI/API: `Vista`, `En proceso`, `Terminada`, `No terminada`. La API normaliza algunos alias heredados como `finalizada`/`finalizado` a `Terminada`.
+- Estados usados por la UI/API: `Vista`, `En proceso`, `Terminada`, `No terminada` y `Cancelada`. La API normaliza algunos alias heredados como `finalizada`/`finalizado` a `Terminada`.
 - Fechas de API son cadenas `YYYY-MM-DD`; Zod valida que sean fechas reales.
 - Si se informa, la fecha de finalización no puede anteceder a la fecha de creación.
 - Para cliente, la creación fija el propio `clientId`, estado inicial `Vista`, prioridad `Baja` y deja `employeeId`/`dueDate` sin asignar; no se asigna automáticamente un operador.
 - `dueDate` es opcional para admin/supervisor al crear y editar, y para el operador en su `PUT` de `{ dueDate, status }`. Si se omite o viene vacío, se guarda como `null`; no hay fecha automática y `Terminada` no requiere plazo. Si se informa, no puede preceder a `createdAt`.
-- Un cliente no puede mantener dos solicitudes activas del mismo servicio. El backend considera finalizados los estados `terminada`, `finalizada` y `finalizado`.
+- Un cliente no puede mantener dos solicitudes activas del mismo servicio. El backend considera cerrados los estados `terminada`, `finalizada`, `finalizado`, `completada`, `completado`, `cancelada` y `cancelado`.
 - Supervisor/admin crean tareas seleccionando un usuario cliente y un operador existentes. El servicio comprueba roles válidos (`cliente` y `operador`).
 - Para operador, el backend exige asignación del cliente y del empleado al crear; no obstante, la interfaz actual no ofrece creación de tarea a operadores.
 - El listado serializado expone `id` y `number` (ambos basados en el ID), cliente/empleado, IDs, fechas y detalles de tarea.

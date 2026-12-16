@@ -761,3 +761,49 @@ test("tareas existentes sin serviceDetails se serializan como null", async () =>
 
   assert.equal(result[0].serviceDetails, null);
 });
+
+test("cliente cancela solicitudes iniciales y las serializa como Cancelada", async () => {
+  for (const status of ["Pendiente", "Vista", "Solicitada", "A coordinar"]) {
+    const { service, tasks } = serviceFor([existingTask(30, { status })]);
+
+    const cancelled = await service.cancel(30, { id: 1, role: "cliente" });
+
+    assert.equal(cancelled.status, "Cancelada", status);
+    assert.equal(tasks.get(30).status, "Cancelada", status);
+  }
+});
+
+test("cancelar una solicitud ajena o desde otro rol se rechaza", async () => {
+  const { service } = serviceFor([existingTask(31)]);
+
+  await assert.rejects(
+    service.cancel(31, { id: 99, role: "cliente" }),
+    { statusCode: 403, code: "FORBIDDEN" }
+  );
+  await assert.rejects(
+    service.cancel(31, { id: 1, role: "admin" }),
+    { statusCode: 403, code: "FORBIDDEN" }
+  );
+});
+
+test("una solicitud cancelada no bloquea otra solicitud del mismo servicio", async () => {
+  const { service } = serviceFor([existingTask(33, { status: "Cancelada" })]);
+
+  const created = await service.create({
+    service: "Instalación",
+    description: "Nueva solicitud",
+  }, { id: 1, role: "cliente" });
+
+  assert.equal(created.status, "Vista");
+});
+
+test("cancelar solo admite estados previos al inicio de la ejecución", async () => {
+  for (const status of ["En proceso", "Terminada", "Finalizada", "Completada", "Cancelada", "No terminada"]) {
+    const { service } = serviceFor([existingTask(32, { status })]);
+    await assert.rejects(
+      service.cancel(32, { id: 1, role: "cliente" }),
+      { statusCode: 400, code: "BAD_REQUEST" },
+      status
+    );
+  }
+});

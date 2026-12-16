@@ -36,6 +36,7 @@ const controllers = {
     const payload = parseTaskUpdateInput(req.body, actor.role);
     return res.status(200).json({ payload, actorId: actor.id });
   },
+  cancel: (_req: Request, res: Response) => res.status(200).json({ task: { status: "Cancelada" } }),
   remove: (_req: Request, res: Response) => res.status(200).json({ message: "Tarea eliminada" }),
 };
 
@@ -158,6 +159,9 @@ test("rutas reales aplican auth y permissions; ownership usa un task repository 
   assert.equal(clientUpdate.body.actorId, 4);
   assert.equal((await request(app, "PUT", "/api/tasks/43", 4, { description: "Ajena" })).status, 403);
   assert.equal((await request(app, "PUT", "/api/tasks/43", 4, { description: "Ajena" })).status, 403);
+  assert.equal((await request(app, "PATCH", "/api/tasks/42/cancelar", 4)).status, 200);
+  assert.equal((await request(app, "PATCH", "/api/tasks/43/cancelar", 4)).status, 403);
+  assert.equal((await request(app, "PATCH", "/api/tasks/42/cancelar", 3)).status, 403);
 
   const assignedOperatorUpdate = await request(app, "PUT", "/api/tasks/42", 3, {
     dueDate: futureDueDate,
@@ -232,6 +236,7 @@ test("middleware y servicio permiten gestionar tareas sin operador solo en Vista
         return next(error);
       }
     },
+    cancel: (_req, res) => res.status(200).json({ task: { status: "Cancelada" } }),
     remove: (_req, res) => res.status(204).end(),
   }));
   app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {

@@ -6,11 +6,20 @@ import type { TaskPageFilters } from "./task.repository.js";
 import type { Task } from "./task.entity.js";
 import type { TaskInput } from "./task.controller.js";
 
-const FINALIZED_STATUSES = new Set(["terminada", "finalizada", "finalizado"]);
+const INACTIVE_REQUEST_STATUSES = new Set([
+  "terminada",
+  "finalizada",
+  "finalizado",
+  "completada",
+  "completado",
+  "cancelada",
+  "cancelado",
+]);
+const CANCELLABLE_STATUSES = new Set(["pendiente", "vista", "solicitada", "a coordinar"]);
 
-const isFinalizedStatus = (status?: string | null) => {
+const isInactiveRequestStatus = (status?: string | null) => {
   if (!status) return false;
-  return FINALIZED_STATUSES.has(status.trim().toLowerCase());
+  return INACTIVE_REQUEST_STATUSES.has(status.trim().toLowerCase());
 };
 
 const today = () => {
@@ -141,7 +150,7 @@ const hasActiveServiceRequest = async (clientId: number, service: string, exclud
     if (task.clientId !== clientId) return false;
     if (excludeId && task.id === excludeId) return false;
     if (task.service !== service) return false;
-    return !isFinalizedStatus(task.status);
+    return !isInactiveRequestStatus(task.status);
   });
 };
 
@@ -349,7 +358,28 @@ const remove = async (id: number) => {
   await tasksRepository.remove(task);
 };
 
-return { getAll, getPage, create, update, remove };
+const cancel = async (
+  id: number,
+  actor?: { id: number; role?: string } | null
+) => {
+  const task = await tasksRepository.findById(id);
+  if (!task) throw AppError.notFound("Tarea no encontrada");
+
+  if (normalizeRole(actor?.role) !== "cliente") {
+    throw AppError.forbidden("Solo los clientes pueden cancelar sus solicitudes.");
+  }
+  if (task.clientId !== actor?.id) {
+    throw AppError.forbidden("Solo puedes cancelar tus propias solicitudes.");
+  }
+  if (!CANCELLABLE_STATUSES.has(task.status.trim().toLowerCase())) {
+    throw AppError.badRequest("Solo puedes cancelar solicitudes pendientes que aún no comenzaron.");
+  }
+
+  task.status = "Cancelada";
+  return serializeTask(await tasksRepository.save(task));
+};
+
+return { getAll, getPage, create, update, remove, cancel };
 };
 
 const defaultTaskService = createTaskService();
@@ -358,3 +388,4 @@ export const getPage = defaultTaskService.getPage;
 export const create = defaultTaskService.create;
 export const update = defaultTaskService.update;
 export const remove = defaultTaskService.remove;
+export const cancel = defaultTaskService.cancel;

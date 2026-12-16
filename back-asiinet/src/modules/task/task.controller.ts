@@ -411,3 +411,9 @@ export const remove = asyncHandler(async (req: Request, res: Response) => {
   await taskService.remove(parseTaskId(req.params.id));
   res.status(200).json({ message: "Tarea eliminada" });
 });
+
+export const cancel = asyncHandler(async (req: Request, res: Response) => {
+  const user = (req as AuthenticatedRequest).user;
+  const task = await taskService.cancel(parseTaskId(req.params.id), user ?? null);
+  res.status(200).json({ task });
+});

@@ -497,6 +497,12 @@
   background: var(--surface);
 }
 
+.tasks-status-cancelada {
+  border-color: rgba(165, 53, 15, 0.3);
+  background: rgba(165, 53, 15, 0.08);
+  color: var(--orange-dark);
+}
+
 .tasks-filter-bar {
   display: flex;
   align-items: end;
@@ -599,6 +605,22 @@
 .tasks-actions .tasks-delete:hover {
   background: var(--orange);
   color: var(--warm-black);
+}
+
+.tasks-actions .tasks-cancel-request {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid rgba(165, 53, 15, 0.32);
+  background: rgba(165, 53, 15, 0.06);
+  color: var(--orange-dark);
+}
+
+.tasks-actions .tasks-cancel-request:hover {
+  border-color: var(--orange-dark);
+  background: rgba(165, 53, 15, 0.13);
+  color: var(--orange-dark);
 }
 
 .tasks-mobile-list {

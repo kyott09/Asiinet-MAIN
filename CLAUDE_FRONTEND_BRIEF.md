@@ -107,7 +107,7 @@ Hay una ruta catch-all que muestra la pantalla 404 para direcciones desconocidas
 - Si se informa `dueDate`, no puede preceder `createdAt`. Formulario, tabla y tarjetas muestran `Sin fecha` cuando está vacía.
 - Servicios válidos: `Instalación`, `Reconexión`, `Servicio técnico`, `Desconexión`.
 - Prioridades: `Baja`, `Media`, `Alta`.
-- Estados: `Vista`, `En proceso`, `Terminada`, `No terminada`.
+- Estados: `Vista`, `En proceso`, `Terminada`, `No terminada` y `Cancelada`; el cliente puede cancelar sus solicitudes pendientes antes del inicio.
 - La pantalla actual soporta alta, edición y eliminación con confirmación; muestra número, cliente, empleado, fechas, servicio, prioridad, estado y descripción.
 - En pantallas estrechas existe una representación en tarjetas en lugar de la tabla.
 - La API solo permite asociar clientes con rol `cliente` y empleados con rol `empleado`. El formulario no puede asignar hasta que existan usuarios de esos roles.

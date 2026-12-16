@@ -1,7 +1,9 @@
 import TaskServiceDetailsDisplay from "./TaskServiceDetailsDisplay";
 import { formatTaskVisit } from "../../../../../../shared/taskVisitSlots.js";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faBan } from "@fortawesome/free-solid-svg-icons";
 
-function TaskTable({ filteredTasks, isClient, getTaskStatusLabel, canClientEditTask, handleEdit, canDeleteTask, requestDelete, deletingId, onViewDetails }) {
+function TaskTable({ filteredTasks, isClient, getTaskStatusLabel, canClientEditTask, canClientCancelTask, handleCancelRequest, cancellingId, handleEdit, canDeleteTask, requestDelete, deletingId, onViewDetails }) {
   return (
               <div className="tasks-table-wrap" role="region" aria-label="Listado de tareas" tabIndex="0">
                 <table className="tasks-table">
@@ -54,6 +56,18 @@ function TaskTable({ filteredTasks, isClient, getTaskStatusLabel, canClientEditT
                               aria-label={`Editar tarea número ${task.number}`}
                             >
                               Editar
+                            </button>
+                          )}
+                          {isClient && canClientCancelTask(task) && (
+                            <button
+                              className="tasks-cancel-request"
+                              type="button"
+                              onClick={(event) => handleCancelRequest(task, event)}
+                              disabled={cancellingId === task.id}
+                              aria-label={`Cancelar solicitud de servicio número ${task.number}`}
+                            >
+                              <FontAwesomeIcon icon={faBan} aria-hidden="true" />
+                              {cancellingId === task.id ? "Cancelando..." : "Cancelar servicio"}
                             </button>
                           )}
                           {!isClient && (

@@ -120,8 +120,8 @@ function getTaskStatusLabel(status) {
     finalizada: "Terminada",
     finalizado: "Terminada",
     "no terminada": "Cancelación",
-    cancelada: "Cancelación",
-    cancelado: "Cancelación",
+    cancelada: "Cancelada",
+    cancelado: "Cancelada",
   };
 
   return labels[normalized] ?? String(status ?? "Sin estado");
@@ -130,6 +130,11 @@ function getTaskStatusLabel(status) {
 function canClientEditTask(task) {
   const normalized = String(task?.status ?? "").trim().toLowerCase();
   return !["en proceso", "terminada", "finalizada", "finalizado", "no terminada", "cancelada", "cancelado"].includes(normalized);
+}
+
+function canClientCancelTask(task) {
+  const normalized = String(task?.status ?? "").trim().toLowerCase();
+  return ["pendiente", "vista", "solicitada", "a coordinar"].includes(normalized);
 }
 
 function Tareas() {
@@ -161,6 +166,7 @@ function Tareas() {
   const [assignablesLoading, setAssignablesLoading] = useState(!isClient && !isEmployee);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
   const [taskToDelete, setTaskToDelete] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -482,6 +488,32 @@ function Tareas() {
     }
   }
 
+  async function handleCancelRequest(task, event) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!isClient || !canClientCancelTask(task)) return;
+    if (!window.confirm("¿Estás seguro de que deseas cancelar esta solicitud de servicio?")) return;
+
+    setError("");
+    setMessage("");
+    setCancellingId(task.id);
+    try {
+      const payload = await requestTasks(`/${task.id}/cancelar`, { method: "PATCH" });
+      if (!payload.task || payload.task.status !== "Cancelada") {
+        throw new Error("El servidor no confirmó la cancelación de la solicitud.");
+      }
+
+      setTasks((current) => current.map((item) => item.id === task.id ? payload.task : item));
+      setMessage(`Solicitud n.º ${task.number} cancelada.`);
+      setRefreshKey((current) => current + 1);
+    } catch (requestError) {
+      handleTaskRequestError(requestError, navigate, setError);
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
   function requestDelete(task, event) {
     deleteTriggerRef.current = event.currentTarget;
     setTaskToDelete(task);
@@ -603,20 +635,22 @@ function Tareas() {
 
           {loading ? (
             <TaskSkeleton />
-          ) : error ? null : filteredTasks.length === 0 ? (
+          ) : filteredTasks.length === 0 ? (
             <p className="tasks-empty">
-              {searchTerm || statusFilter !== "todos"
+              {error
+                ? "No se pudieron cargar las solicitudes."
+                : searchTerm || statusFilter !== "todos"
                 ? "No hay tareas que coincidan con los filtros."
                 : isClient ? "Todavía no tenés solicitudes registradas." : "Todavía no hay tareas registradas."}
             </p>
           ) : (
             <>
-              <TaskTable filteredTasks={filteredTasks} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} onViewDetails={handleViewTaskDetails} />
+              <TaskTable filteredTasks={filteredTasks} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} canClientCancelTask={canClientCancelTask} handleCancelRequest={handleCancelRequest} cancellingId={cancellingId} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} onViewDetails={handleViewTaskDetails} />
 
-              <TaskCards filteredTasks={filteredTasks} pageTitle={pageTitle} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} onViewDetails={handleViewTaskDetails} />
+              <TaskCards filteredTasks={filteredTasks} pageTitle={pageTitle} isClient={isClient} getTaskStatusLabel={getTaskStatusLabel} canClientEditTask={canClientEditTask} canClientCancelTask={canClientCancelTask} handleCancelRequest={handleCancelRequest} cancellingId={cancellingId} handleEdit={handleEdit} canDeleteTask={canDeleteTask} requestDelete={requestDelete} deletingId={deletingId} onViewDetails={handleViewTaskDetails} />
             </>
           )}
-          {!loading && !error && taskMeta && (
+          {!loading && taskMeta && (
             <Pagination
               ariaLabel="Paginación de tareas"
               page={page}

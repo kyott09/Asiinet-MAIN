@@ -77,6 +77,7 @@ function createHarness() {
     getAll: createGetAllTasksController(taskService),
     create: (_req: Request, res: Response) => res.status(201).json({}),
     update: (_req: Request, res: Response) => res.status(200).json({}),
+    cancel: (_req: Request, res: Response) => res.status(200).json({}),
     remove: (_req: Request, res: Response) => res.status(200).json({}),
   }));
   app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
